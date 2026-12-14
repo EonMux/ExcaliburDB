@@ -19,7 +19,7 @@ import org.slf4j.LoggerFactory;
  *
  * <p>This implementation wraps a native {@link java.lang.foreign.MemorySegment}
  * and provides all segment operations using the Panama Foreign Function and
- * Memory API available in Java 21+.</p>
+ * Memory API, final since Java 22.</p>
  *
  * <h2>Thread Safety</h2>
  * <p>All read operations are thread-safe. Write operations require external

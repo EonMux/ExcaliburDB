@@ -20,7 +20,7 @@ cp excalibur.properties.example excalibur.properties
 echo 'excalibur.ingest.allowed-roots=/absolute/path/to/docs' >> excalibur.properties
 
 # 3. Run the server (listens on :8080)
-java --enable-preview --enable-native-access=ALL-UNNAMED \
+java --enable-native-access=ALL-UNNAMED \
      --add-modules=jdk.incubator.vector \
      -jar excalibur-api/build/libs/excalibur.jar
 
@@ -70,10 +70,11 @@ curl http://localhost:8080/v1/stats
 
 ## Requirements
 
-- **Java 21 — exactly, not 21+.** The modules compile with `--enable-preview` for the Panama FFM
-  API, and a preview class file is refused by any JDK other than the one that produced it, so the
-  runtime has to be 21 as well as the build.
-- **Gradle 8.5** — supplied by the wrapper, whose distribution checksum is pinned in `gradle/wrapper/gradle-wrapper.properties`. Nothing needs to be installed.
+- **Java 22 or later.** The storage engine is built on the Foreign Function & Memory API, final
+  from Java 22 (a preview API in 21, which cannot run it). The classes are compiled for 22, and
+  any later release runs them; 25, the current long-term-support release, is what the container
+  image runs.
+- **Gradle 9.9.4** — supplied by the wrapper, whose distribution checksum is pinned in `gradle/wrapper/gradle-wrapper.properties`. It runs on any JDK from 17, and the build compiles with JDK 22, downloading it when the machine has none.
 - ~2 GB heap for typical workloads. The server sets **no** default heap size — pass `-Xmx` yourself.
   (`-Xmx2g` appears in the build only for the test JVM.) Size it deliberately: Lucene's inverted
   index works on the heap while the vector and graph columns are memory-mapped outside it, so both
@@ -105,13 +106,12 @@ cd ExcaliburDB
 ```
 
 **Prefer the distribution to the bare fat JAR for anything but a quick try.** A plain
-`java -jar excalibur.jar` needs three flags on every invocation. Every module is compiled with
-`--enable-preview`, and a preview class file is refused outright by a JVM that was not started with
-the same flag, so without it the launch fails with `UnsupportedClassVersionError`.
-`--enable-native-access=ALL-UNNAMED` is for the Panama FFM calls the storage engine makes, and
-`--add-modules=jdk.incubator.vector` for the SIMD distance kernels, which without it fall back to
-scalar arithmetic without a word and make every search several times slower. The generated
-`bin/excalibur-api` carries all three, along with the out-of-memory flags — a heap dump written to
+`java -jar excalibur.jar` needs `--add-modules=jdk.incubator.vector` on every invocation, for the
+SIMD distance kernels, which without it fall back to scalar arithmetic without a word and make
+every search several times slower. `--enable-native-access=ALL-UNNAMED` is for the Foreign
+Function & Memory calls the storage engine makes; the fat jar's manifest grants it already, but
+on a classpath launch the JVM warns at the first such call without it. The generated
+`bin/excalibur-api` carries both, along with the out-of-memory flags — a heap dump written to
 the working directory, then an exit rather than a JVM limping on — so the launch cannot be got
 wrong. Start it from a working directory that is not the data directory, or add
 `-XX:HeapDumpPath=<dir>` to `JAVA_OPTS`, which is applied after the defaults and so wins: a dump
@@ -130,7 +130,7 @@ environment variables work the same way they do for the jar.
 ### Basic run
 
 ```bash
-java --enable-preview --enable-native-access=ALL-UNNAMED \
+java --enable-native-access=ALL-UNNAMED \
      --add-modules=jdk.incubator.vector \
      -jar excalibur-api/build/libs/excalibur.jar
 ```
@@ -145,7 +145,7 @@ cross the network in the clear.
 Place `excalibur.properties` in the working directory, or pass it explicitly:
 
 ```bash
-java --enable-preview --enable-native-access=ALL-UNNAMED \
+java --enable-native-access=ALL-UNNAMED \
      --add-modules=jdk.incubator.vector \
      -jar excalibur.jar --config /path/to/excalibur.properties
 ```
@@ -153,7 +153,7 @@ java --enable-preview --enable-native-access=ALL-UNNAMED \
 ### Override the port
 
 ```bash
-EXCALIBUR_PORT=9090 java --enable-preview --enable-native-access=ALL-UNNAMED \
+EXCALIBUR_PORT=9090 java --enable-native-access=ALL-UNNAMED \
      --add-modules=jdk.incubator.vector \
      -jar excalibur.jar
 ```
@@ -217,7 +217,7 @@ it, or the TLS keystore settings, the node refuses to start rather than accept t
 cleartext over the network. To terminate TLS in the node itself, set `EXCALIBUR_API_TLS_KEYSTORE`
 and `EXCALIBUR_API_TLS_KEYSTORE_PASSWORD` instead and drop the plaintext variable.
 
-The `Dockerfile` in the repository root builds the shadow jar and runs it on a Temurin 21 JRE as
+The `Dockerfile` in the repository root builds the shadow jar and runs it on a Temurin 25 JRE as
 uid `10001`, with the jar owned by `root` and read-only to the process. Nothing is baked in:
 
 | | |
@@ -3506,7 +3506,7 @@ while kill -0 "$pids" 2>/dev/null; do sleep 1; done
 $B snapshot --data-dir /var/lib/excalibur/data --out /backups/excalibur-$(date +%F)
 
 # 3. Restart.
-EXCALIBUR_DATA_DIR=/var/lib/excalibur/data java --enable-preview \
+EXCALIBUR_DATA_DIR=/var/lib/excalibur/data java \
     --enable-native-access=ALL-UNNAMED --add-modules=jdk.incubator.vector -jar excalibur.jar
 ```
 
@@ -3954,8 +3954,8 @@ operator: re-run the same `excalibur-backup restore`, which finishes or undoes i
 | Node refuses to start naming two `excalibur.shard.volumes` entries that resolve to one directory | A symlink, a relative path or a `..` in the list makes two entries the same directory, which would give it two shares of the ring | Drop one of the two spellings |
 | Node fails to start with `CatalogLoadException` | `<data dir>/source-catalog` was written by a build older than the end marker, was cut short by a crash, or its checksum does not match because its bytes were altered after it was written | [Upgrading a data directory](#upgrading-a-data-directory-written-by-an-older-build) — append the marker, or delete the file and re-register the sources |
 | A `WARN` at start counting lexical segments written in an older format | They predate `index.meta` version 3, so they carry no column checksums; one older than version 2 also prunes against a looser bound and is read more slowly. Results are exact | Nothing: compaction upgrades a few on each pass, and the warning stops when none are left. `POST /v1/compact` with `{"force": true}` upgrades all of them at once |
-| `--enable-preview` error | Wrong Java version | Java 21 exactly — a preview class file is refused by any other JDK |
-| `--enable-native-access=ALL-UNNAMED` warning | Missing flag | Required for Panama FFM API |
+| `UnsupportedClassVersionError` at launch | Java older than 22 | Run on Java 22 or later |
+| `--enable-native-access=ALL-UNNAMED` warning | Missing flag | Pass it: the storage engine maps files through the Foreign Function & Memory API |
 | Port already in use | Another process on 8080 | `EXCALIBUR_PORT=9090 java ...` |
 | Process exits 1 with no message at all | A fatal startup error was lost before the async log appender drained | The shipped `logback.xml` declares `<shutdownHook/>` so the appender drains before exit; on a modified `logback.xml`, check that it is still declared |
 
@@ -4203,7 +4203,7 @@ every time the segment opens and has no figures of its own.
 At startup, set `EXCALIBUR_LOG_LEVEL`:
 
 ```bash
-EXCALIBUR_LOG_LEVEL=DEBUG java --enable-preview --enable-native-access=ALL-UNNAMED \
+EXCALIBUR_LOG_LEVEL=DEBUG java --enable-native-access=ALL-UNNAMED \
     --add-modules=jdk.incubator.vector \
     -jar excalibur.jar
 ```
@@ -4231,7 +4231,7 @@ the server's bootstrap uses, so an embedded node and a served one over the same 
 same node: the same configuration keys and defaults, the same persisted document registry, the
 same erasure, and the query route `POST /v1/query` would take.
 
-**Nothing is on Maven Central.** `./gradlew publishToMavenLocal` installs all sixteen library
+**Nothing is on Maven Central.** `./gradlew publishToMavenLocal` installs all seventeen library
 modules into `~/.m2`, so a coordinate dependency resolves there. The other six are not libraries:
 `excalibur-bench` is a benchmark harness, `excalibur-integration` and `excalibur-test-bootstrap`
 are test modules, `excalibur-fsck` and `excalibur-backup` are commands rather than something
@@ -4265,8 +4265,7 @@ exactly this coordinate, through the same variants its POM gives a consumer, and
 application with a binding of its own excludes it.
 
 Gradle substitutes the coordinate with the project in the included build. The consuming project
-must also compile and run on Java 21 with `--enable-preview`, for the reason in
-[Requirements](#requirements).
+must also compile and run on Java 22 or later, for the reason in [Requirements](#requirements).
 
 ### Ingesting and querying in-process
 
@@ -4434,9 +4433,9 @@ served node built over the same directory; erase through the HTTP API where a gr
   rather than fails. `open()` makes the same call before the node starts any thread, so an
   application whose first use of the library is opening a node needs nothing else. The call is
   idempotent and costs about 34ms once.
-- Always pass `--enable-preview --enable-native-access=ALL-UNNAMED
-  --add-modules=jdk.incubator.vector` JVM flags. Without the last one the SIMD distance
-  kernels fall back to scalar arithmetic silently.
+- Always pass the `--enable-native-access=ALL-UNNAMED --add-modules=jdk.incubator.vector` JVM
+  flags. Without the first the JVM warns at the storage engine's first native call; without the
+  second the SIMD distance kernels fall back to scalar arithmetic silently.
 - The embedding model, its width and the distance metric are properties of the corpus: open a
   directory with the model its documents were embedded with, every time. A different model's
   vectors are not comparable with the stored ones, so a model change means re-supplying the

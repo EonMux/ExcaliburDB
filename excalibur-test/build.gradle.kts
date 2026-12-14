@@ -2,8 +2,6 @@ plugins {
     `java-library`
 }
 
-
-
 repositories {
     mavenCentral()
 }
@@ -36,20 +34,3 @@ dependencies {
     testImplementation("com.fasterxml.jackson.dataformat:jackson-dataformat-yaml:2.18.1")
 }
 
-tasks.withType<JavaCompile> {
-    options.encoding = "UTF-8"
-    options.release.set(21)
-}
-
-sourceSets {
-    main {
-        java {
-            srcDir("src/main/java")
-        }
-    }
-    test {
-        java {
-            srcDir("src/test/java")
-        }
-    }
-}

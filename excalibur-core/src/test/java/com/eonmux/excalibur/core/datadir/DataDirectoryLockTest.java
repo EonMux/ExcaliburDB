@@ -196,7 +196,7 @@ class DataDirectoryLockTest {
      */
     static Process startHolder(Path directory) throws Exception {
         String java = ProcessHandle.current().info().command().orElse("java");
-        List<String> command = new ArrayList<>(List.of(java, "--enable-preview",
+        List<String> command = new ArrayList<>(List.of(java,
             "-cp", System.getProperty("java.class.path"),
             LockHoldingProcess.class.getName(), directory.toString()));
         Process child = new ProcessBuilder(command).redirectErrorStream(true).start();

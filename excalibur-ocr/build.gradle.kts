@@ -54,7 +54,7 @@ tasks.register<Test>("parity") {
     }
     systemProperty("excalibur.ocr.parityDir", providers.gradleProperty("parityDir").getOrElse(""))
     // Every core reads a page at once, each holding a rendered page and its crops.
-    setJvmArgs(listOf("--enable-preview", "--enable-native-access=ALL-UNNAMED", "-Xmx8g"))
+    setJvmArgs(listOf("--enable-native-access=ALL-UNNAMED", "-Xmx8g"))
     outputs.upToDateWhen { false }
     testLogging {
         events("passed", "skipped", "failed")

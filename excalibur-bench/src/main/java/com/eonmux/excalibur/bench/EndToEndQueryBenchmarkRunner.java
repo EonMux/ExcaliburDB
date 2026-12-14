@@ -20,7 +20,7 @@ import com.eonmux.excalibur.bench.benchmark.EndToEndQueryBenchmark;
  * ./gradlew :excalibur-bench:runEndToEndQueryBenchmark
  *
  * # Or run directly
- * java --enable-preview --enable-native-access=ALL-UNNAMED \
+ * java --enable-native-access=ALL-UNNAMED --add-modules=jdk.incubator.vector \
  *      -cp excalibur-bench.jar com.eonmux.excalibur.bench.EndToEndQueryBenchmarkRunner
  * </pre>
  *
@@ -125,7 +125,7 @@ public class EndToEndQueryBenchmarkRunner {
                 .measurementTime(TimeValue.seconds(1))
                 // Fork configuration: 1 fork with specified JVM args
                 .forks(FORKS)
-                // The flags every fork needs, then this benchmark's own preview features
+                // The flags every fork needs, then this benchmark's own heap
                 .jvmArgsAppend(ForkedJvm.flags(
                     "-Xms2g",
                     "-Xmx2g"

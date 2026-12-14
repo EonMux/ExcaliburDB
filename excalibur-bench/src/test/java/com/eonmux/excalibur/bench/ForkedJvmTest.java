@@ -19,7 +19,6 @@ class ForkedJvmTest {
     @DisplayName("carry preview, native access and the Vector API module")
     void carryEveryFlagTheBenchmarksNeed() {
         assertThat(ForkedJvm.flags()).containsExactly(
-            "--enable-preview",
             "--enable-native-access=ALL-UNNAMED",
             "--add-modules=jdk.incubator.vector");
     }
@@ -28,7 +27,6 @@ class ForkedJvmTest {
     @DisplayName("put a runner's own flags after the required ones")
     void appendRunnerFlagsAfterTheRequiredOnes() {
         assertThat(ForkedJvm.flags("-Xms2g", "-Xmx2g")).containsExactly(
-            "--enable-preview",
             "--enable-native-access=ALL-UNNAMED",
             "--add-modules=jdk.incubator.vector",
             "-Xms2g",

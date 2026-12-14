@@ -3,8 +3,6 @@ plugins {
     `java-library`
 }
 
-
-
 repositories {
     mavenCentral()
 }
@@ -23,13 +21,6 @@ dependencies {
     api(project(":excalibur-core"))
 }
 
-tasks.withType<JavaCompile> {
-    options.encoding = "UTF-8"
-    options.release.set(21)
-    options.compilerArgs.add("--enable-preview")
-}
-
 tasks.test {
     useJUnitPlatform()
-    jvmArgs("--enable-preview")
 }

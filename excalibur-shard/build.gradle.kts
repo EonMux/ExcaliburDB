@@ -3,7 +3,6 @@ plugins {
     `java-library`
 }
 
-
 dependencies {
     // SLF4J API for logging
     implementation("org.slf4j:slf4j-api:2.0.16")
@@ -27,12 +26,6 @@ dependencies {
     implementation(project(":excalibur-metrics"))
 }
 
-// Enable preview features for Java 21
-tasks.withType<JavaCompile>().configureEach {
-    options.compilerArgs.add("--enable-preview")
-}
-
 tasks.test {
     useJUnitPlatform()
-    jvmArgs("--enable-preview")
 }

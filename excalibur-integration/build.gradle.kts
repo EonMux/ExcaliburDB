@@ -3,7 +3,6 @@ plugins {
     `java`
 }
 
-
 dependencies {
     // SLF4J API for logging
     implementation("org.slf4j:slf4j-api:2.0.16")
@@ -36,7 +35,7 @@ dependencies {
 // sees only excalibur-api, through the same variants a consumer of the published POM resolves -
 // its `api` dependencies at compile time, its `implementation` ones at run time - so a type the
 // example needs that excalibur-api does not hand on fails this compile first.
-val embeddedExample: SourceSet by sourceSets.creating
+val embeddedExample: SourceSet = sourceSets.create("embeddedExample")
 
 dependencies {
     // Exactly the block USAGE.md shows; a change to one is a change to the other.
@@ -47,7 +46,7 @@ dependencies {
     "embeddedExampleRuntimeOnly"("org.junit.platform:junit-platform-launcher:1.11.3")
 }
 
-val embeddedExampleTest by tasks.registering(Test::class) {
+val embeddedExampleTest = tasks.register<Test>("embeddedExampleTest") {
     group = "verification"
     description = "Runs USAGE.md's embedded example against only the dependencies it documents"
     testClassesDirs = embeddedExample.output.classesDirs
@@ -74,12 +73,6 @@ tasks.named("check") {
     dependsOn(embeddedExampleTest)
 }
 
-tasks.withType<JavaCompile> {
-    options.encoding = "UTF-8"
-    options.release.set(21)
-    options.compilerArgs.add("--enable-preview")
-}
-
 tasks.jar {
     archiveBaseName.set("excalibur-integration")
     archiveVersion.set(version.toString())
@@ -97,7 +90,6 @@ tasks.test {
     // then prove the search path production does not take. No source here imports the
     // incubator package, so the compiler needs no matching flag.
     jvmArgs(
-        "--enable-preview",
         "--enable-native-access=ALL-UNNAMED",
         "--add-modules=jdk.incubator.vector"
     )

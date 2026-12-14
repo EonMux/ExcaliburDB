@@ -3,7 +3,6 @@ plugins {
     `java-library`
 }
 
-
 dependencies {
     // SLF4J API for logging
     implementation("org.slf4j:slf4j-api:2.0.16")
@@ -36,16 +35,10 @@ dependencies {
     implementation(project(":excalibur-metrics"))
 }
 
-tasks.withType<JavaCompile> {
-    options.encoding = "UTF-8"
-    options.release.set(21)
-}
-
 tasks.test {
     useJUnitPlatform()
     testLogging {
         events("passed", "skipped", "failed")
         showStandardStreams = true
     }
-    jvmArgs("--enable-preview")
 }

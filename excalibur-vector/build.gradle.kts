@@ -3,7 +3,6 @@ plugins {
     `java-library`
 }
 
-
 dependencies {
     // SLF4J API for logging
     implementation("org.slf4j:slf4j-api:2.0.16")
@@ -29,12 +28,10 @@ tasks.withType<JavaCompile> {
 
 tasks.withType<Test> {
     jvmArgs("--add-modules=jdk.incubator.vector")
-    jvmArgs("--enable-preview")
 }
 
 tasks.withType<JavaExec> {
     jvmArgs("--add-modules=jdk.incubator.vector")
-    jvmArgs("--enable-preview")
 }
 
 // The doclet resolves imports like the compiler does, so it needs the incubator module too;

@@ -5,13 +5,6 @@ plugins {
     `java-library`
 }
 
-
-// Java 21 configuration
-java {
-    sourceCompatibility = JavaVersion.VERSION_21
-    targetCompatibility = JavaVersion.VERSION_21
-}
-
 repositories {
     mavenCentral()
 }
@@ -36,8 +29,3 @@ tasks.withType<Test> {
     }
 }
 
-tasks.withType<JavaCompile> {
-    options.encoding = "UTF-8"
-    options.release.set(21)
-    options.compilerArgs.add("--enable-preview")
-}

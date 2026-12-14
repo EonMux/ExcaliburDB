@@ -174,7 +174,7 @@ main() {
     # analyzer would otherwise end the script here - taking the summary below with it, so the
     # one run that found something is the one run that never says what.
     local exit_code=0
-    java --enable-preview --enable-native-access=ALL-UNNAMED \
+    java --enable-native-access=ALL-UNNAMED \
         -cp "excalibur-test/build/classes/java/main:excalibur-test/build/resources/main" \
         com.eonmux.excalibur.test.FlakyTestAnalyzer "${analyzer_args[@]}" || exit_code=$?
 

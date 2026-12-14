@@ -16,7 +16,7 @@ import java.util.Objects;
  * Indra's text rules.
  *
  * <p>Python works on code points and reads Unicode 16.0; Java's {@link String} indexes UTF-16
- * units and Java 21 reads Unicode 15.0. Several predicates also have no Java equivalent at all:
+ * units and reads whichever Unicode version the running JVM ships. Several predicates also have no Java equivalent at all:
  * {@code str.isspace} counts U+001C to U+001F and the no-break spaces that
  * {@link Character#isWhitespace(int)} does not, {@code str.isdigit} counts superscripts and
  * circled digits that {@link Character#isDigit(int)} does not, and Java has no East Asian width.

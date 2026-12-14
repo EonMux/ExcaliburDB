@@ -7,6 +7,12 @@ pluginManagement {
     }
 }
 
+// Downloads the JDK a toolchain asks for when the machine does not have it, so building needs
+// only a JDK able to run Gradle; the one the code is compiled and tested with is fetched.
+plugins {
+    id("org.gradle.toolchains.foojay-resolver-convention") version "1.0.0"
+}
+
 dependencyResolutionManagement {
     repositories {
         mavenCentral()

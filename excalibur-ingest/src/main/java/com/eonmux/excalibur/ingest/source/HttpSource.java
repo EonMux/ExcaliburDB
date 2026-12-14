@@ -9,6 +9,7 @@ import java.net.URI;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
+import java.net.http.HttpTimeoutException;
 import java.nio.charset.Charset;
 import java.time.Duration;
 import java.time.Instant;
@@ -983,11 +984,13 @@ public class HttpSource implements Source {
     private byte[] readUpTo(HttpResponse<InputStream> response, String url, int limit)
             throws SourceException, IOException {
         InputStream body = response.body();
-        // The request timeout does not reach here. With a streaming body handler the client
-        // completes send() as soon as the headers arrive, so a server that sends headers and
-        // then stops leaves this read blocked with no deadline of its own - the crawl for that
-        // source never finishes and nothing reports it. Closing the stream from the watchdog is
-        // what unblocks the read; there is no socket read timeout to set.
+        // With a streaming body handler the client completes send() as soon as the headers
+        // arrive. Up to Java 25 the request timeout ends there, so a server that sends headers
+        // and then stops leaves this read blocked with no deadline of its own - the crawl for
+        // that source never finishes and nothing reports it. Closing the stream from the watchdog
+        // is what unblocks the read; there is no socket read timeout to set. Later releases apply
+        // the request timeout to the body too, and since it started counting at send() it fires
+        // before the watchdog: either way the read has outlived the timeout, and is reported so.
         AtomicBoolean timedOut = new AtomicBoolean(false);
         ScheduledFuture<?> watchdog = bodyReadWatchdog.schedule(() -> {
             timedOut.set(true);
@@ -997,7 +1000,7 @@ public class HttpSource implements Source {
         try (body) {
             return body.readNBytes(limit);
         } catch (IOException e) {
-            if (timedOut.get()) {
+            if (timedOut.get() || causedByTimeout(e)) {
                 throw new SourceException(
                     "Timed out after " + timeout + " reading the response body: " + url,
                     sourceId,
@@ -1014,6 +1017,16 @@ public class HttpSource implements Source {
                     true);
             }
         }
+    }
+
+    /** Whether the client's own request timeout is what ended a read. */
+    private static boolean causedByTimeout(IOException e) {
+        for (Throwable cause = e; cause != null; cause = cause.getCause()) {
+            if (cause instanceof HttpTimeoutException) {
+                return true;
+            }
+        }
+        return false;
     }
 
     private static void closeQuietly(InputStream stream) {

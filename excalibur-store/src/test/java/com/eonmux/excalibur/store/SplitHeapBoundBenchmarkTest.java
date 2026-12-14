@@ -75,7 +75,7 @@ class SplitHeapBoundBenchmarkTest {
      */
     private static List<String> runIngest(Path dataDir) throws IOException, InterruptedException {
         String java = Path.of(System.getProperty("java.home"), "bin", "java").toString();
-        ProcessBuilder builder = new ProcessBuilder(java, HEAP, "--enable-preview",
+        ProcessBuilder builder = new ProcessBuilder(java, HEAP,
             "--enable-native-access=ALL-UNNAMED",
             "-cp", System.getProperty("java.class.path"),
             ChunkIngestDriver.class.getName(),

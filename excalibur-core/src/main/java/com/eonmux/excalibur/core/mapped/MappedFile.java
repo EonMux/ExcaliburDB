@@ -21,7 +21,7 @@ import org.slf4j.LoggerFactory;
  * Memory-mapped I/O abstraction using Panama FFM (MemorySegment, Arena).
  * Provides efficient file-backed memory regions with thread-safe access.
  *
- * <p>This implementation uses the Java 21 Panama FFM API with Arena-based
+ * <p>This implementation uses the Java 22 Panama FFM API with Arena-based
  * lifecycle management for proper resource cleanup.</p>
  *
  * <h2>Thread Safety</h2>

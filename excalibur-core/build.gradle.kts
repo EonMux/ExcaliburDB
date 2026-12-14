@@ -3,9 +3,6 @@ plugins {
     `java-library`
 }
 
-
-// Java 21 configuration
-
 repositories {
     mavenCentral()
 }
@@ -22,27 +19,6 @@ dependencies {
     // JMH benchmarks
     testImplementation("org.openjdk.jmh:jmh-core:1.37")
     testRuntimeOnly("org.openjdk.jmh:jmh-generator-annprocess:1.37")
-}
-
-// Enable Panama FFM preview features (the toolchain itself is declared once, above)
-tasks.withType<JavaCompile> {
-    options.encoding = "UTF-8"
-    options.release.set(21)
-    options.compilerArgs.add("--enable-preview")
-}
-
-// Source sets configuration
-sourceSets {
-    main {
-        java {
-            srcDir("src/main/java")
-        }
-    }
-    test {
-        java {
-            srcDir("src/test/java")
-        }
-    }
 }
 
 // Build tasks
@@ -62,7 +38,6 @@ tasks.test {
         excludeTags("slow")
     }
     jvmArgs(
-        "--enable-preview",
         "--add-opens", "java.base/java.util.concurrent.atomic=ALL-UNNAMED"
     )
 }

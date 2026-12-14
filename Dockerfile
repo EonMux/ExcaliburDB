@@ -2,28 +2,25 @@
 
 # ExcaliburDB node image.
 #
-# Two stages: Gradle builds the shadow jar against a JDK 21 toolchain, and the node runs on a
-# Temurin 21 JRE as an unprivileged user with its data directory on a volume.
+# Two stages: Gradle builds the shadow jar with JDK 22, the release the classes are compiled
+# for (JAVA_RELEASE in build.gradle.kts), and the node runs on a Temurin 25 JRE - the current
+# long-term-support release, and any release from 22 on runs these classes - as an
+# unprivileged user with its data directory on a volume.
 #
-# The three JVM flags below the build are not tuning, they are the conditions the process
-# starts under at all:
+# The two JVM flags below the build are not tuning:
 #
-#   --enable-preview                 Every class in this project is compiled with
-#                                    --enable-preview (root build.gradle.kts, JavaCompile), and
-#                                    a preview class file is refused by a JVM started without
-#                                    it: UnsupportedClassVersionError before main() runs.
 #   --enable-native-access=ALL-UNNAMED
-#                                    The storage engine maps segments through the Panama FFM
-#                                    API (java.lang.foreign.Arena). Without it the first native
-#                                    downcall fails at run time, which is later than startup
-#                                    and harder to read.
+#                                    The storage engine maps segments and calls madvise through
+#                                    the Foreign Function & Memory API (java.lang.foreign).
+#                                    Without it the JVM warns at the first restricted call, and
+#                                    a later release is set to refuse the call outright.
 #   --add-modules=jdk.incubator.vector
 #                                    excalibur-vector's distance kernels are SIMD. The module
 #                                    is not resolved by default, and VectorApiSupport then
 #                                    falls back to scalar arithmetic silently - a node that
 #                                    works and is several times slower at every search.
 #
-# All three are in excalibur-api/build.gradle.kts's applicationDefaultJvmArgs, so this image
+# Both are in excalibur-api/build.gradle.kts's applicationDefaultJvmArgs, so this image
 # launches the jar the way the generated start scripts launch it.
 #
 # Configuration: excalibur.properties is read from the working directory (/var/lib/excalibur)
@@ -66,7 +63,7 @@
 
 # ==================== Build ====================
 
-FROM eclipse-temurin:21-jdk-jammy AS build
+FROM eclipse-temurin:22-jdk-jammy AS build
 
 # Gradle's caches live here, so the mount below is what keeps a rebuild from re-resolving
 # every dependency.
@@ -92,7 +89,7 @@ RUN --mount=type=cache,target=/gradle-home,sharing=locked \
 
 # ==================== Runtime ====================
 
-FROM eclipse-temurin:21-jre-jammy AS runtime
+FROM eclipse-temurin:25-jre-jammy AS runtime
 
 LABEL org.opencontainers.image.title="ExcaliburDB" \
       org.opencontainers.image.description="Disk-backed data relevancy retrieval engine for LLMs" \
@@ -210,5 +207,5 @@ HEALTHCHECK --interval=15s --timeout=5s --start-period=90s --retries=3 \
 # "$@" carries through, so `docker run <image> --config /etc/excalibur/excalibur.properties`
 # reaches the application's own argument parsing.
 ENTRYPOINT ["/bin/sh", "-c", \
-  "exec java --enable-preview --enable-native-access=ALL-UNNAMED \
+  "exec java --enable-native-access=ALL-UNNAMED \
 --add-modules=jdk.incubator.vector ${JAVA_OPTS} -jar /opt/excalibur/excalibur.jar \"$@\"", "--"]

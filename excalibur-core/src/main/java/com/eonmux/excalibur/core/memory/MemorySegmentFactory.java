@@ -20,7 +20,7 @@ import java.nio.file.StandardOpenOption;
  * <p>This factory detects at runtime whether Panama FFM (Foreign Function and Memory API)
  * is available and creates the appropriate Segment implementation:</p>
  * <ul>
- *   <li>{@link PanamaSegment} when Panama FFM is available (Java 21+ with native access)</li>
+ *   <li>{@link PanamaSegment} when Panama FFM is available (Java 22+ with native access)</li>
  *   <li>{@link FallbackSegment} when Panama FFM is unavailable (older JVMs, restricted environments)</li>
  * </ul>
  *
@@ -125,7 +125,7 @@ public final class MemorySegmentFactory {
         }
 
         // Neither the Java version nor the presence of MemorySegment and Arena is worth
-        // asking about. This class is compiled for Java 21 with preview features enabled and
+        // asking about. This class is compiled for Java 22, where both are final API, and
         // names both types in its own signatures, so a JVM that lacked either would have
         // rejected this class before it could run a check. The allocation below is the only
         // question whose answer can vary: the classes are always there, and permission to use

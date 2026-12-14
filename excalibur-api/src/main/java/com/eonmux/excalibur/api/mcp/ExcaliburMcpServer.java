@@ -25,7 +25,7 @@ import java.util.Set;
  *
  * <h2>Running it</h2>
  * <pre>
- * java --enable-preview --enable-native-access=ALL-UNNAMED \
+ * java --enable-native-access=ALL-UNNAMED --add-modules=jdk.incubator.vector \
  *      -cp excalibur.jar com.eonmux.excalibur.api.mcp.ExcaliburMcpServer
  * </pre>
  * <p>It speaks MCP over stdin and stdout and reaches the node over HTTP; see

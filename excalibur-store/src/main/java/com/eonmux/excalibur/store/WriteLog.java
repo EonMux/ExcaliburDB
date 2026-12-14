@@ -315,7 +315,7 @@ public class WriteLog implements AutoCloseable {
      * <p>This constructor uses {@link MemorySegmentFactory} to automatically select
      * the appropriate memory segment implementation:</p>
      * <ul>
-     *   <li>Uses Panama FFM (native MemorySegment) when available (Java 21+ with native access)</li>
+     *   <li>Uses Panama FFM (native MemorySegment) when available (Java 22+ with native access)</li>
      *   <li>Falls back to ByteBuffer-based implementation when Panama is unavailable</li>
      * </ul>
      *

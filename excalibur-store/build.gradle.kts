@@ -3,14 +3,7 @@ plugins {
     `java-library`
 }
 
-
-
-tasks.withType<JavaCompile> {
-    options.compilerArgs.add("--enable-preview")
-}
-
 tasks.withType<Test> {
-    jvmArgs("--enable-preview")
     useJUnitPlatform()
 }
 

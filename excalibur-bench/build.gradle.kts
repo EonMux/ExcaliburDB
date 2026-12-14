@@ -4,14 +4,11 @@ plugins {
     application
 }
 
-
 // The flags every JVM in this module starts with: the runner JVMs the tasks below launch, the
-// test JVM, and the forks JMH starts from them. Without --enable-preview no class in this build
-// loads, and without --add-modules=jdk.incubator.vector any benchmark touching the Vector API
-// dies on its first call - which a pattern-selected run reaches whenever the pattern is broad
-// enough. The runners hand the same list to their forks through ForkedJvm.REQUIRED_FLAGS.
+// test JVM, and the forks JMH starts from them. Without --add-modules=jdk.incubator.vector any
+// benchmark touching the Vector API dies on its first call - which a pattern-selected run
+// reaches whenever the pattern is broad enough. The runners hand the same list to their forks through ForkedJvm.REQUIRED_FLAGS.
 val benchmarkJvmFlags = listOf(
-    "--enable-preview",
     "--enable-native-access=ALL-UNNAMED",
     "--add-modules=jdk.incubator.vector"
 )
@@ -64,13 +61,6 @@ dependencies {
     // the wiring is exactly the kind of thing that drifts silently between two copies.
     implementation(project(":excalibur-api"))
     implementation(project(":excalibur-config"))
-}
-
-// Enable Panama FFM preview features
-tasks.withType<JavaCompile> {
-    options.encoding = "UTF-8"
-    options.release.set(21)
-    options.compilerArgs.add("--enable-preview")
 }
 
 tasks.test {

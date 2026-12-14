@@ -9,12 +9,14 @@ package com.eonmux.excalibur.ocr.text;
  * {@code Mn}, and bidirectional classes such as {@code L}, {@code AL} or {@code NSM}, with the
  * empty string for a code point that has none (an unassigned one).</p>
  *
- * <p>Java 21 reads Unicode 15.0; Python 3.14 reads Unicode 16.0. The two agree on every code
- * point Unicode 15.0 assigns except six supplementary ones that Unicode 16.0 reclassified:
- * U+1171E (now {@code Mc} and {@code L}) and U+1D6C1, U+1D6FB, U+1D735, U+1D76F and U+1D7A9
- * (now bidi class {@code ON}). The roughly 5,800 code points assigned since Unicode 15.0 read
- * here as unassigned: category {@code Cn}, no bidi class. None of these is in any recognizer's
- * vocabulary, and only 22 of them are in the Basic Multilingual Plane.</p>
+ * <p>The answers follow the Unicode version of the JVM that runs this code, and Python 3.14
+ * reads Unicode 16.0. Java 24 and 25 read 16.0 as well. Java 22 and 23 read 15.1, which differs
+ * from 16.0 on six supplementary code points that 16.0 reclassified - U+1171E (now {@code Mc}
+ * and {@code L}) and U+1D6C1, U+1D6FB, U+1D735, U+1D76F and U+1D7A9 (now bidi class
+ * {@code ON}) - and reads the roughly 5,000 code points 16.0 assigned as unassigned: category
+ * {@code Cn}, no bidi class. A JVM newer than 25 may read a later version, whose new
+ * assignments Python reads as unassigned instead. None of these code points is in any
+ * recognizer's vocabulary.</p>
  */
 public final class UnicodeData {
 

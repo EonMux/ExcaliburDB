@@ -66,7 +66,6 @@ import java.util.concurrent.TimeUnit;
 @Warmup(iterations = 2, time = 1, timeUnit = TimeUnit.SECONDS)
 @Measurement(iterations = 3, time = 1, timeUnit = TimeUnit.SECONDS)
 @Fork(value = 1, jvmArgsAppend = {
-    "--enable-preview",
     "--enable-native-access=ALL-UNNAMED",
     "-Xms4g",
     "-Xmx4g"

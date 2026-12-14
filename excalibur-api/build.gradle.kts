@@ -2,26 +2,19 @@
 plugins {
     `java-library`
     application
-    id("com.github.johnrengelman.shadow") version "8.1.1"
+    id("com.gradleup.shadow") version "9.6.1"
 }
 
-
-// Application plugin configuration.
-//
-// The module is compiled with --enable-preview (see the root build), which stamps every
-// class file as a preview class. A preview class file is rejected by a JVM that was not
-// started with --enable-preview, so the flag is not optional at runtime: without it the
-// generated start scripts and the fat JAR fail immediately with UnsupportedClassVersionError.
-// applicationDefaultJvmArgs is what puts the flag into bin/excalibur-api, bin/excalibur-api.bat
-// and the shadow start scripts.
+// Application plugin configuration. applicationDefaultJvmArgs is what puts these flags into
+// bin/excalibur-api, bin/excalibur-api.bat and the shadow start scripts.
 application {
     mainClass.set("com.eonmux.excalibur.api.ExcaliburApplication")
-    // The two preview flags are required to start at all. The rest are the flags that decide
+    // Native access lets the storage engine map files and call madvise through
+    // java.lang.foreign without a warning on every start. The rest are the flags that decide
     // whether the first failure in production is diagnosable: a memory-mapped engine that runs
     // out of heap leaves no artefact unless it is asked for one, and a JVM that survives an
     // OutOfMemoryError in a worker thread keeps answering /health while doing no work.
     applicationDefaultJvmArgs = listOf(
-        "--enable-preview",
         "--enable-native-access=ALL-UNNAMED",
         // Without it the SIMD distance kernels fall back to scalar arithmetic silently: a node
         // that works and is several times slower at every search. The container passes it, so
@@ -86,11 +79,6 @@ dependencies {
     implementation(project(":excalibur-vector"))
 }
 
-tasks.withType<JavaCompile> {
-    options.encoding = "UTF-8"
-    options.release.set(21)
-}
-
 tasks.jar {
     archiveBaseName.set("excalibur-api")
     archiveVersion.set(version.toString())
@@ -153,16 +141,20 @@ tasks.shadowJar {
         // it makes both guesswork.
         attributes["Implementation-Title"] = "ExcaliburDB"
         attributes["Implementation-Version"] = project.version.toString()
-        attributes["Build-Jdk"] = System.getProperty("java.version")
+    }
+    // The JDK that compiled the classes, which is the toolchain's and not the one running
+    // Gradle. Read when the jar is written, so configuring the build never resolves a toolchain.
+    doFirst {
+        manifest.attributes["Build-Jdk"] =
+            tasks.compileJava.get().javaCompiler.get().metadata.javaRuntimeVersion
     }
 
-    // `java -jar` cannot be told to enable preview from the manifest, so the fat JAR is
-    // launched through the generated start scripts (which carry the flag) or with the
-    // flag supplied explicitly. State that where whoever ships it will read it.
+    // The manifest grants native access, but there is no manifest attribute that adds a module,
+    // so the incubating Vector API has to be named on the command line - or the start scripts,
+    // which carry it, are used instead. State that where whoever ships the jar will read it.
     doLast {
         logger.lifecycle(
-            "Built {}. Launch it with: java --enable-preview --enable-native-access=ALL-UNNAMED "
-                + "--add-modules=jdk.incubator.vector -jar {}",
+            "Built {}. Launch it with: java --add-modules=jdk.incubator.vector -jar {}",
             archiveFileName.get(), archiveFileName.get()
         )
     }
@@ -176,7 +168,6 @@ tasks.build {
 // Run configuration for development
 tasks.withType<JavaExec> {
     jvmArgs(
-        "--enable-preview",
         "--enable-native-access=ALL-UNNAMED",
         "--add-modules=jdk.incubator.vector"
     )

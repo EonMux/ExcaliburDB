@@ -22,12 +22,12 @@ class MemorySegmentFactoryTest {
     Path tempDir;
 
     @Test
-    @DisplayName("Should detect Panama FFM availability on Java 21+")
+    @DisplayName("Should detect Panama FFM availability on Java 22+")
     void shouldDetectPanamaAvailability() {
-        // On Java 21+, Panama should be available unless explicitly disabled
+        // On Java 22+, Panama should be available unless explicitly disabled
         boolean available = MemorySegmentFactory.isPanamaAvailable();
 
-        // This should be true on Java 21+ unless --Dcom.eonmux.excalibur.useFallback=true
+        // This should be true on Java 22+ unless --Dcom.eonmux.excalibur.useFallback=true
         assertThat(available).isTrue();
     }
 
@@ -36,7 +36,7 @@ class MemorySegmentFactoryTest {
     void shouldReturnCorrectImplementationName() {
         String name = MemorySegmentFactory.getImplementationName();
 
-        // Should be "Panama" on Java 21+
+        // Should be "Panama" on Java 22+
         assertThat(name).isIn("Panama", "Fallback");
 
         // Verify consistency with availability check

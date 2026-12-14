@@ -4,7 +4,7 @@ A disk-backed search engine for large document corpora. Every node ranks with BM
 
 ## Overview
 
-ExcaliburDB is built on Java 21's Panama Foreign Function & Memory API for zero-copy, memory-mapped file I/O. It handles vector indexes larger than available RAM by keeping data on disk and navigating graphs directly from memory-mapped regions.
+ExcaliburDB is built on Java's Foreign Function & Memory API (Panama) for zero-copy, memory-mapped file I/O. It handles vector indexes larger than available RAM by keeping data on disk and navigating graphs directly from memory-mapped regions.
 
 ### Key Features
 
@@ -43,10 +43,12 @@ ExcaliburDB is built on Java 21's Panama Foreign Function & Memory API for zero-
 
 ## Requirements
 
-- **Java 21 — exactly, not 21 or later.** Every module compiles with `--enable-preview` for the
-  Panama FFM API, and a preview class file is refused by any JDK other than the one that produced
-  it. The Gradle toolchain pins 21 for the build; the runtime has to be 21 as well.
-- Gradle 8.5, supplied by the wrapper; `./gradlew` needs nothing installed.
+- **Java 22 or later.** 22 is the first release in which the Foreign Function & Memory API the
+  storage engine is built on is final rather than a preview, and the classes are compiled for it,
+  so any later release runs them too. CI runs the full test suite on 22, on 25 (the current
+  long-term-support release, and the one the container image runs) and on the newest release.
+- A JDK of 17 or later to run Gradle 9.9.4, which the wrapper supplies; `./gradlew` needs nothing
+  else installed. The build compiles with JDK 22 and downloads it if the machine does not have it.
 - An OpenAI-compatible endpoint for embeddings is **optional**. Without one the node still
   chunks, stores and lexically indexes every document, and answers `POST /v1/query` from BM25.
   Configure one to add dense retrieval as a second signal — see [Retrieval](#retrieval).
@@ -97,7 +99,7 @@ which is one signal of several rather than the precondition for having an index 
 ### 3. Run
 
 ```bash
-java --enable-preview --enable-native-access=ALL-UNNAMED \
+java --enable-native-access=ALL-UNNAMED \
      --add-modules=jdk.incubator.vector \
      -jar excalibur-api/build/libs/excalibur.jar
 ```
@@ -226,16 +228,16 @@ below its floor fails the build rather than a report nobody opens. See
 
 ```bash
 # Run with default configuration
-java --enable-preview --enable-native-access=ALL-UNNAMED --add-modules=jdk.incubator.vector -jar excalibur.jar
+java --enable-native-access=ALL-UNNAMED --add-modules=jdk.incubator.vector -jar excalibur.jar
 
 # Run with custom configuration file
-java --enable-preview --enable-native-access=ALL-UNNAMED --add-modules=jdk.incubator.vector -jar excalibur.jar --config /path/to/excalibur.properties
+java --enable-native-access=ALL-UNNAMED --add-modules=jdk.incubator.vector -jar excalibur.jar --config /path/to/excalibur.properties
 
 # Set port via environment variable (or excalibur.api.port in the properties file)
-EXCALIBUR_PORT=9090 java --enable-preview --enable-native-access=ALL-UNNAMED --add-modules=jdk.incubator.vector -jar excalibur.jar
+EXCALIBUR_PORT=9090 java --enable-native-access=ALL-UNNAMED --add-modules=jdk.incubator.vector -jar excalibur.jar
 
 # Put the segments, indexes and graph somewhere other than ./data
-EXCALIBUR_DATA_DIR=/var/lib/excalibur java --enable-preview --enable-native-access=ALL-UNNAMED --add-modules=jdk.incubator.vector -jar excalibur.jar
+EXCALIBUR_DATA_DIR=/var/lib/excalibur java --enable-native-access=ALL-UNNAMED --add-modules=jdk.incubator.vector -jar excalibur.jar
 ```
 
 The port is resolved from `EXCALIBUR_PORT`, then `excalibur.api.port`, then 8080. A value that is
@@ -266,12 +268,11 @@ where something in front of this process terminates TLS — an ingress or a side
 here instead means `EXCALIBUR_API_TLS_KEYSTORE` with `EXCALIBUR_API_TLS_KEYSTORE_PASSWORD`, and
 dropping the plaintext variable.
 
-The image is multi-stage: Gradle builds the shadow jar, and the node runs on a Temurin 21 JRE as
-an unprivileged user with the jar owned by root and read-only to the process. The three flags it
-launches with are not tuning — they are the conditions the process runs correctly under at all.
-`--enable-preview`, because every class here is compiled with it and a JVM without it refuses the
-class files before `main` runs. `--enable-native-access=ALL-UNNAMED`, because the storage engine
-maps segments through Panama. `--add-modules=jdk.incubator.vector`, because without it the SIMD
+The image is multi-stage: Gradle builds the shadow jar, and the node runs on a Temurin 25 JRE as
+an unprivileged user with the jar owned by root and read-only to the process. The two flags it
+launches with are not tuning. `--enable-native-access=ALL-UNNAMED`, because the storage engine
+maps segments and calls `madvise` through the Foreign Function & Memory API, and without it the
+JVM warns at the first such call. `--add-modules=jdk.incubator.vector`, because without it the SIMD
 distance kernels fall back to scalar arithmetic *silently* — a node that works and is several
 times slower at every search.
 
@@ -3511,7 +3512,7 @@ confidence, and an explicit refusal when the evidence is thin - and an MCP serve
 it so a model can reach it without any glue of yours.
 
 ```bash
-java --enable-preview --enable-native-access=ALL-UNNAMED --add-modules=jdk.incubator.vector \
+java --enable-native-access=ALL-UNNAMED --add-modules=jdk.incubator.vector \
      -cp excalibur.jar com.eonmux.excalibur.api.mcp.ExcaliburMcpServer
 ```
 
@@ -3535,7 +3536,7 @@ Registered with an MCP client, for example in `claude_desktop_config.json`:
   "mcpServers": {
     "excaliburdb": {
       "command": "java",
-      "args": ["--enable-preview", "--enable-native-access=ALL-UNNAMED",
+      "args": ["--enable-native-access=ALL-UNNAMED",
                "--add-modules=jdk.incubator.vector",
                "-cp", "/path/to/excalibur.jar", "com.eonmux.excalibur.api.mcp.ExcaliburMcpServer"],
       "env": {"EXCALIBUR_URL": "http://127.0.0.1:8080"}
@@ -3722,7 +3723,7 @@ The same catalogue, in the form the OpenAI and Anthropic function-calling APIs t
 shape, and what comes out is what that API accepts, ready to send:
 
 ```bash
-java --enable-preview --enable-native-access=ALL-UNNAMED --add-modules=jdk.incubator.vector \
+java --enable-native-access=ALL-UNNAMED --add-modules=jdk.incubator.vector \
      -cp excalibur.jar com.eonmux.excalibur.api.mcp.ExcaliburMcpServer --print-schema anthropic
 ```
 
@@ -4189,6 +4190,7 @@ excaliburdb/
 ├── excalibur-integration/  # Integration tests
 ├── excalibur-llm/          # LLM client
 ├── excalibur-metrics/      # JMX metrics
+├── excalibur-ocr/          # In-process PDF OCR (Java port of Indra OCR)
 ├── excalibur-planner/      # Query classification and coreference
 ├── excalibur-query/        # Vector query pipeline
 ├── excalibur-retrieval/    # Ranking, fusion, rerank, serialisation, abstention
@@ -4206,8 +4208,8 @@ excaliburdb/
 There is no `jmh` Gradle task — the JMH plugin is not applied. Each benchmark is launched through
 a `JavaExec` task in the `benchmark` group, because they need different heaps and JVM flags and a
 single task cannot carry all of them (`PointLookupBenchmark` wants transparent huge pages, the
-memory-mapped Cuckoo run wants 4G). What they share — `--enable-preview`,
-`--enable-native-access=ALL-UNNAMED` and `--add-modules=jdk.incubator.vector` — is stated once
+memory-mapped Cuckoo run wants 4G). What they share — `--enable-native-access=ALL-UNNAMED` and
+`--add-modules=jdk.incubator.vector` — is stated once
 for the tasks and once for the JMH forks the runners start (`ForkedJvm`), so a runner that selects
 by pattern cannot fork a JVM that is missing the Vector API its benchmarks call.
 
@@ -4439,8 +4441,9 @@ package `com.eonmux.excalibur.retrieval.build`, and three modules whose build sc
 
 ### Continuous integration
 
-`.github/workflows/build.yml` runs on every push and pull request, on a Temurin 21 runner, and
-runs the commands this README documents rather than a private variant of them. It has three jobs.
+`.github/workflows/build.yml` runs on every push and pull request and runs the commands this
+README documents rather than a private variant of them. Gradle runs on a Temurin 22 runner, the
+oldest release the classes support. It has four jobs.
 
 **Build.** `./gradlew build` — assemble, the whole test suite, and the per-module coverage floors
 `check` enforces. It then builds the three artefacts the README names
@@ -4458,6 +4461,13 @@ in turn. That runs every format checker against the formats a node writes,
 through the installed start scripts and the JVM flags they carry. It finishes with
 `./gradlew publishToMavenLocal`, the only thing that asks the library modules for a POM Maven can
 read.
+
+**Compatibility.** `./gradlew test -PtestJavaVersion=<release>`, once on 25 and once on the newest
+release: the classes the build job compiled for 22, tested on the later releases they claim to
+run on. Compiling for 22 proves nothing about how a later JDK behaves underneath them, and some
+of it does change - the HTTP client's request timeout began covering response bodies after 25,
+for one. `-PtestJavaVersion` picks the JVM the tests run on, which Gradle downloads if the machine
+lacks it, so the same command reproduces either job locally.
 
 **Gates.** `./gradlew benchmarkTest`, the task `test` leaves out: the Cuckoo filter's false
 positive rate over a million items (`FPRateMeasurementTest`, and the `slow` method of
@@ -4492,17 +4502,65 @@ and an `excalibur-backup restore` of that image both over the node's own volume 
 and into a fresh volume, each of which must then check clean and hold no restore scratch. A node
 started on the fresh volume must report healthy and stop cleanly.
 
+### Releasing to Maven Central
+
+The seventeen library modules are released together under `com.eonmux`, through the Central
+Publisher Portal. Everything below except the version bump is set up once per machine.
+
+1. **Namespace.** `com.eonmux` must be verified under the publishing account at
+   [central.sonatype.com](https://central.sonatype.com/publishing/namespaces), which asks for a
+   DNS `TXT` record on `eonmux.com` holding the verification key it shows.
+2. **Portal token.** Generate a user token at
+   [central.sonatype.com/usertoken](https://central.sonatype.com/usertoken) and put it in
+   `~/.gradle/gradle.properties`, never in the repository:
+
+   ```properties
+   mavenCentralUsername=<token username>
+   mavenCentralPassword=<token password>
+   ```
+
+3. **Signing key.** Central requires every file signed with an OpenPGP key whose public half is
+   on a public keyserver. With the key in the local gpg agent, name it in the same file and gpg
+   asks for the passphrase when the build signs:
+
+   ```properties
+   signing.gnupg.keyName=<16-hex-digit key id>
+   ```
+
+   `gpg --keyserver keyserver.ubuntu.com --send-keys <key id>` publishes the public key. A CI
+   runner passes the armored secret key and its passphrase as the `SIGNING_KEY` and
+   `SIGNING_PASSWORD` environment variables instead, and the token as `MAVEN_CENTRAL_USERNAME` and
+   `MAVEN_CENTRAL_PASSWORD`.
+4. **Release.** Set `version` in `build.gradle.kts` to the release version (no `-SNAPSHOT`),
+   commit and tag it, then:
+
+   ```bash
+   ./gradlew publishToMavenCentral
+   ```
+
+   That stages every module, signed, into `build/central-staging`, zips it into
+   `build/distributions/excaliburdb-<version>-central-bundle.zip`, uploads the bundle and waits
+   for the Portal to validate it, failing with the Portal's reasons if it does not. A validated
+   deployment is held until **Publish** is pressed on the
+   [deployments page](https://central.sonatype.com/publishing/deployments);
+   `-PmavenCentralPublishingType=AUTOMATIC` releases it as soon as it validates instead. A version
+   on Central is permanent, so `./gradlew bundleForMavenCentral` builds the same bundle without
+   uploading it, for inspection first. Move `version` on to the next `-SNAPSHOT` afterwards.
+
+The published classes are compiled for Java 22, so a consumer needs Java 22 or later: see
+[Requirements](#requirements).
+
 ## FAQ
 
 Every answer here was checked against a running node, not against the source alone.
 
 ### Setup and startup
 
-**Does it really need Java 21 exactly?**
-Yes. The modules compile with `--enable-preview` for the Panama FFM API, and a preview class file
-carries a marker that makes any JDK other than the one that produced it refuse to load it. Java 22
-will not run this jar. The Gradle toolchain pins 21 for the build; you have to pin it for the
-runtime too.
+**Which Java does it need?**
+Java 22 or later. The storage engine is built on the Foreign Function & Memory API, which is a
+preview API in Java 21 and final from 22, so 21 cannot run it and every release from 22 on can.
+CI runs the whole test suite on 22, 25 and the newest release. The container image runs 25, the
+current long-term-support release, which is the one to choose when nothing else decides it.
 
 **The process exited with status 1 and printed nothing. What happened?**
 It should not. The root log appender is asynchronous, and without a shutdown hook `System.exit()`
@@ -4837,7 +4895,7 @@ the only thing that runs them, and `:<module>:benchmarkTest` runs one module's.
 
 **Can I depend on these modules from Maven?**
 Not from Maven Central — nothing is published there. `./gradlew publishToMavenLocal` installs the
-sixteen library modules into `~/.m2`. The six that stay out are not libraries: `excalibur-bench`
+seventeen library modules into `~/.m2`. The six that stay out are not libraries: `excalibur-bench`
 is a benchmark and evaluation harness whose entry points are runs, `excalibur-integration` and
 `excalibur-test-bootstrap` are test modules with nothing an embedder would depend on,
 `excalibur-coverage` is the build's own coverage reporting, and `excalibur-fsck` and

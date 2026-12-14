@@ -2,8 +2,9 @@
 
 Indra's text rules use Python's str predicates and unicodedata.east_asian_width,
 which follow the Unicode version of the Python that runs them (3.14: Unicode 16.0).
-Java 21 knows Unicode 15.0 and has no equivalent of isspace, isdigit or the East
-Asian width, so the port reads Python's answers from this table instead: one line
+Java follows the Unicode version of its own release, which need not be Python's, and
+has no equivalent of isspace, isdigit or the East Asian width, so the port reads
+Python's answers from this table instead: one line
 per predicate, its name and then the code point ranges where it holds, in hex.
 
 Run with the Python environment Indra OCR is installed in:

@@ -15,10 +15,11 @@ import java.util.Set;
  * outlives the process, because a backup tool that is a service is a service that has to
  * be backed up.</p>
  *
- * <p>The JVM needs {@code --enable-preview}, {@code --enable-native-access=ALL-UNNAMED}
- * and {@code --add-modules=jdk.incubator.vector}: the first because every class in this
- * build is stamped as a preview class file, the last because the vector index's code
- * references the incubating Vector API. The generated start scripts carry all three.</p>
+ * <p>The JVM needs {@code --enable-native-access=ALL-UNNAMED} and
+ * {@code --add-modules=jdk.incubator.vector}: the first so the memory-mapped formats are read
+ * without a restricted-method warning interleaved with this command's output, the second
+ * because the vector index's code references the incubating Vector API. The generated start
+ * scripts carry both.</p>
  *
  * @author ExcaliburDB
  */

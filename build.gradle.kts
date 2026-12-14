@@ -2,7 +2,7 @@
 plugins {
     `java-library`
     jacoco
-    id("com.github.johnrengelman.shadow") version "8.1.1" apply false
+    id("com.gradleup.shadow") version "9.6.1" apply false
 }
 
 // Maven Central namespaces are claimed by domain, and eonmux.com is the one this project can
@@ -15,15 +15,73 @@ version = "1.0.0-SNAPSHOT"
 /** Stated once; every published POM's url and scm entries read from here. */
 val PROJECT_URL = "https://github.com/EonMux/ExcaliburDB"
 
-// Java 21 configuration
-java {
-    sourceCompatibility = JavaVersion.VERSION_21
-    targetCompatibility = JavaVersion.VERSION_21
-}
+// Publishing, declared once for every module an embedder can depend on.
+//
+// Presence in this map is what makes a module publishable, and the description is the one
+// the POM carries. A module either applies `maven-publish` here with a publication or not at
+// all: one with the plugin and no publication owns a publishToMavenLocal task that installs
+// nothing while looking installable in a task listing. And the map has to hold every module
+// an embedded node needs at run time -- excalibur-store, excalibur-query and excalibur-vector
+// among them -- or what installs cannot be assembled into a working dependency.
+//
+// Absent by intent: excalibur-bench is a JMH harness whose entry points are benchmark runs,
+// excalibur-integration and excalibur-test-bootstrap exist only for the test classpath, and
+// excalibur-fsck and excalibur-backup are commands run against a stopped data directory
+// rather than libraries anything would compile against, and excalibur-coverage is the
+// build's own coverage reporting, run by the tasks at the end of this file.
+val publishedModules = mapOf(
+    "excalibur-config" to "Configuration loading and validation",
+    "excalibur-metrics" to "Metrics registry and instrumentation",
+    "excalibur-core" to "Core primitives: memory-mapped I/O, serialization and utilities",
+    "excalibur-test" to "Shared test fixtures and harnesses",
+    "excalibur-store" to "Storage engine: segments, write-ahead log and catalog",
+    "excalibur-filter" to "Probabilistic membership structures",
+    "excalibur-vector" to "Vector index: HNSW graph and product quantization",
+    "excalibur-graph" to "Memory-mapped CSR adjacency alongside the vector index",
+    "excalibur-retrieval" to "Hybrid ranking: lexical, dense, fusion and full-precision rerank",
+    "excalibur-tenancy" to "Per-namespace index isolation, lifecycle and eviction",
+    "excalibur-planner" to "Deterministic query classification and coreference",
+    "excalibur-shard" to "Index orchestration and background maintenance",
+    "excalibur-query" to "Query pipeline: planning, execution and result aggregation",
+    "excalibur-llm" to "OpenAI-compatible client for embeddings and relevancy scoring",
+    "excalibur-ocr" to "In-process PDF OCR: a pure-Java port of Indra OCR",
+    "excalibur-ingest" to "Ingestion pipeline: chunking, indexing and erasure",
+    "excalibur-api" to "HTTP API surface, server bootstrap and the in-process embedded node"
+)
+extra["publishedModules"] = publishedModules.keys.toList()
+
+/** The local repository a Central release is staged in; gradle/maven-central.gradle.kts reads it. */
+val CENTRAL_STAGING_REPOSITORY = "centralStaging"
+extra["centralStagingRepository"] = CENTRAL_STAGING_REPOSITORY
+
+/**
+ * The oldest Java the build's classes run on, and the one they are compiled against.
+ *
+ * 22 is the first release in which the Foreign Function & Memory API (java.lang.foreign) is
+ * final, and the storage engine is built on it: below 22 it is a preview API, whose class
+ * files load only on the exact release that compiled them. Nothing else this build uses needs
+ * a newer release, so 22 is the floor and every later release is supported. The incubating
+ * Vector API sets no floor of its own: it is resolved at run time on whatever release runs the
+ * node, and used only when it is present (see VectorApiSupport).
+ */
+val JAVA_RELEASE = 22
+
+/**
+ * The Java the tests run on: JAVA_RELEASE unless -PtestJavaVersion names another, which is how
+ * CI holds the build to the releases it claims to support rather than only the oldest of them.
+ */
+val testJavaVersion = providers.gradleProperty("testJavaVersion").map(String::toInt)
+    .getOrElse(JAVA_RELEASE)
+
+/**
+ * JaCoCo's agent instruments the classes every test loads, so it must read the class file
+ * version they are compiled to and run on every Java the tests run on, the newest included.
+ */
+val JACOCO_VERSION = "0.8.16"
 
 // JaCoCo configuration for coverage reporting
 jacoco {
-    toolVersion = "0.8.11"
+    toolVersion = JACOCO_VERSION
 }
 
 // Common configuration for all submodules
@@ -31,17 +89,24 @@ subprojects {
     apply(plugin = "java-library")
     apply(plugin = "jacoco")
 
+    // Per project: the root's jacoco block configures the root alone, and every module's test
+    // agent and reports would otherwise run on the plugin's own default version.
+    extensions.configure<JacocoPluginExtension> {
+        toolVersion = JACOCO_VERSION
+    }
+
     // Declared once here rather than per module, so every module publishes under one coordinate
     // namespace and USAGE.md's dependency block resolves for whichever module it names.
     group = rootProject.group
     version = rootProject.version
 
-    // Paired with the --enable-preview below. Without a pinned toolchain, --enable-preview is
-    // compiled against whatever JDK happens to be on the machine, and preview APIs are not
-    // stable across releases -- java.lang.foreign in particular changed between 21 and 22.
+    // Compiled by the oldest supported JDK rather than a newer one cross-compiling with
+    // --release: javac's --release image of an older platform leaves out incubator modules, and
+    // excalibur-vector compiles against jdk.incubator.vector. A JDK the machine lacks is
+    // downloaded (see settings.gradle.kts).
     extensions.configure<JavaPluginExtension> {
         toolchain {
-            languageVersion.set(JavaLanguageVersion.of(21))
+            languageVersion.set(JavaLanguageVersion.of(JAVA_RELEASE))
         }
     }
 
@@ -49,43 +114,35 @@ subprojects {
         mavenCentral()
     }
 
-    // Publishing, declared once for every module an embedder can depend on.
-    //
-    // Presence in this map is what makes a module publishable, and the description is the one
-    // the POM carries. A module either applies `maven-publish` here with a publication or not at
-    // all: one with the plugin and no publication owns a publishToMavenLocal task that installs
-    // nothing while looking installable in a task listing. And the map has to hold every module
-    // an embedded node needs at run time -- excalibur-store, excalibur-query and excalibur-vector
-    // among them -- or what installs cannot be assembled into a working dependency.
-    //
-    // Absent by intent: excalibur-bench is a JMH harness whose entry points are benchmark runs,
-    // excalibur-integration and excalibur-test-bootstrap exist only for the test classpath, and
-    // excalibur-fsck and excalibur-backup are commands run against a stopped data directory
-    // rather than libraries anything would compile against, and excalibur-coverage is the
-    // build's own coverage reporting, run by the tasks at the end of this file.
-    val publishedModules = mapOf(
-        "excalibur-config" to "Configuration loading and validation",
-        "excalibur-metrics" to "Metrics registry and instrumentation",
-        "excalibur-core" to "Core primitives: memory-mapped I/O, serialization and utilities",
-        "excalibur-test" to "Shared test fixtures and harnesses",
-        "excalibur-store" to "Storage engine: segments, write-ahead log and catalog",
-        "excalibur-filter" to "Probabilistic membership structures",
-        "excalibur-vector" to "Vector index: HNSW graph and product quantization",
-        "excalibur-graph" to "Memory-mapped CSR adjacency alongside the vector index",
-        "excalibur-retrieval" to "Hybrid ranking: lexical, dense, fusion and full-precision rerank",
-        "excalibur-tenancy" to "Per-namespace index isolation, lifecycle and eviction",
-        "excalibur-planner" to "Deterministic query classification and coreference",
-        "excalibur-shard" to "Index orchestration and background maintenance",
-        "excalibur-query" to "Query pipeline: planning, execution and result aggregation",
-        "excalibur-llm" to "OpenAI-compatible client for embeddings and relevancy scoring",
-        "excalibur-ingest" to "Ingestion pipeline: chunking, indexing and erasure",
-        "excalibur-api" to "HTTP API surface, server bootstrap and the in-process embedded node"
-    )
-
     publishedModules[project.name]?.let { moduleDescription ->
         apply(plugin = "maven-publish")
+        apply(plugin = "signing")
+        val stagingTaskSuffix =
+            "To${CENTRAL_STAGING_REPOSITORY.replaceFirstChar(Char::uppercase)}Repository"
+
+        // Maven Central rejects a component that does not carry its sources and javadoc beside
+        // the classes, so every published module builds both.
+        extensions.configure<JavaPluginExtension> {
+            withSourcesJar()
+            withJavadocJar()
+        }
 
         extensions.configure<PublishingExtension> {
+            // A plain directory, not a remote: the Central Portal takes a release as one bundle
+            // of every module's files, which gradle/maven-central.gradle.kts zips from here and
+            // uploads. Writing it locally first means the bundle is inspectable before it leaves.
+            repositories {
+                maven {
+                    name = CENTRAL_STAGING_REPOSITORY
+                    url = uri(rootProject.layout.buildDirectory.dir("central-staging"))
+                }
+            }
+            // Staging lands in an emptied directory, or a bundle could carry an earlier
+            // attempt's files. By path: the root registers the task after this block runs.
+            tasks.matching { it.name.endsWith(stagingTaskSuffix) }.configureEach {
+                mustRunAfter(":cleanCentralStaging")
+            }
+
             publications {
                 create<MavenPublication>("mavenJava") {
                     from(components["java"])
@@ -139,6 +196,31 @@ subprojects {
                 }
             }
         }
+
+        // Central requires a detached signature on every file, and nothing else this build
+        // publishes needs one. So signing happens only when the build is staging for Central,
+        // and is required there: publishToMavenLocal neither needs a key, as on CI, nor asks a
+        // machine that has one for its passphrase.
+        //
+        // The key is either an armored secret key handed in through the environment, which is
+        // how a CI runner gets one, or the local gpg agent's key named by signing.gnupg.keyName
+        // in ~/.gradle/gradle.properties, so a passphrase never has to sit in a file.
+        val stagingForCentral = provider {
+            gradle.taskGraph.allTasks.any { task -> task.name.endsWith(stagingTaskSuffix) }
+        }
+        extensions.configure<SigningExtension> {
+            val inMemoryKey = providers.environmentVariable("SIGNING_KEY").orNull
+            if (inMemoryKey != null) {
+                useInMemoryPgpKeys(
+                    inMemoryKey, providers.environmentVariable("SIGNING_PASSWORD").orNull)
+            } else if (providers.gradleProperty("signing.gnupg.keyName").isPresent) {
+                useGpgCmd()
+            }
+            sign(the<PublishingExtension>().publications["mavenJava"])
+        }
+        tasks.withType<Sign>().configureEach {
+            onlyIf("the build is staging a release for Maven Central") { stagingForCentral.get() }
+        }
     }
 
     dependencies {
@@ -168,34 +250,31 @@ subprojects {
             testRuntimeOnly(project(":excalibur-test-bootstrap"))
         }
 
+        // One JUnit for every module, launcher included. Gradle supplies a launcher of its own
+        // when none is declared, and that one is older than the engine Mockito's BOM selects:
+        // discovery then fails in every module before a single test runs.
+        testImplementation(platform("org.junit:junit-bom:5.13.4"))
+        testRuntimeOnly("org.junit.platform:junit-platform-launcher")
+
         // Declared once, so every module's tests run against the same Mockito and a mock behaves
         // the same whichever module's tests you are reading.
-        testImplementation("org.mockito:mockito-core:5.15.2")
-        testImplementation("org.mockito:mockito-junit-jupiter:5.15.2")
+        testImplementation("org.mockito:mockito-core:5.25.0")
+        testImplementation("org.mockito:mockito-junit-jupiter:5.25.0")
     }
 
     // Configure Java compilation for performance
     tasks.withType<JavaCompile> {
         options.encoding = "UTF-8"
-        options.release.set(21)
-        options.compilerArgs.add("--enable-preview")
+        options.release.set(JAVA_RELEASE)
         // Fork compilation for better parallelism
         options.isFork = true
         options.forkOptions.memoryMaximumSize = "2g"
     }
 
-    // Javadoc has to be told about preview the same way javac is. Without it every file that
-    // touches the Panama FFM API - which is most of the storage and filter code - fails with
-    // "Arena is a preview API and is disabled by default", and the task has no output at all.
-    // -source rather than --release: the doclet needs the language level, and --release would
-    // hide the preview classes it is being asked to document.
     tasks.withType<Javadoc> {
         val options = options as StandardJavadocDocletOptions
         options.encoding = "UTF-8"
-        options.source = "21"
-        options.addBooleanOption("-enable-preview", true)
-        // A missing @param on a private helper is not worth failing a build over, and the
-        // preview machinery emits notes of its own that nothing can silence.
+        // A missing @param on a private helper is not worth failing a build over.
         options.addStringOption("Xdoclint:none", "-quiet")
     }
 
@@ -206,9 +285,16 @@ subprojects {
             excludeTags("slow", "benchmark")
         }
 
-        // JVM arguments for test execution
+        if (testJavaVersion != JAVA_RELEASE) {
+            javaLauncher.set(project.the<JavaToolchainService>().launcherFor {
+                languageVersion.set(JavaLanguageVersion.of(testJavaVersion))
+            })
+        }
+
+        // JVM arguments for test execution. Native access is granted because the storage engine
+        // maps files and calls madvise through java.lang.foreign; without the flag every JVM
+        // warns about it, and a later release is set to refuse it outright.
         jvmArgs(
-            "--enable-preview",
             "--enable-native-access=ALL-UNNAMED",
             "-Xmx2g",
             "-XX:+UseG1GC"
@@ -277,20 +363,6 @@ subprojects {
 
         // Benchmarks measure a moving system; never reuse a previous run's verdict.
         outputs.upToDateWhen { false }
-    }
-
-    // Source sets configuration
-    sourceSets {
-        main {
-            java {
-                srcDir("src/main/java")
-            }
-        }
-        test {
-            java {
-                srcDir("src/test/java")
-            }
-        }
     }
 
     // JaCoCo test report configuration
@@ -531,3 +603,6 @@ tasks.register<JavaExec>("coverageGaps") {
         println("=".repeat(70) + "\n")
     }
 }
+
+// Releasing to Maven Central: bundle the staged modules and upload them to the Central Portal.
+apply(from = "gradle/maven-central.gradle.kts")

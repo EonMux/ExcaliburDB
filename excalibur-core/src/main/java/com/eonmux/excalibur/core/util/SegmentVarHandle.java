@@ -25,9 +25,11 @@ import java.nio.ByteOrder;
  * 64-bit value.</p>
  *
  * <h2>Implementation Note</h2>
- * <p>In Java 21's FFM API, VarHandles from ValueLayout have 1 coordinate (MemorySegment).
- * This implementation uses MemorySegment slicing to provide offset-based access.
- * The slice operation is zero-cost as it creates a view, not a copy.</p>
+ * <p>A {@link ValueLayout#varHandle()} takes two coordinates, the segment and a byte offset
+ * into it, so every access below passes both. VarHandle access methods are signature
+ * polymorphic: a call with the wrong coordinates compiles, and fails only when it runs, with
+ * {@link java.lang.invoke.WrongMethodTypeException}. That is why SegmentVarHandleTest exercises
+ * every one of them.</p>
  *
  * @author ExcaliburDB
  * @see MemorySegment
@@ -85,8 +87,7 @@ public final class SegmentVarHandle {
             throw new NullPointerException("Segment cannot be null");
         }
         checkBounds(segment, offset, 4);
-        MemorySegment slice = segment.asSlice(offset, 4);
-        return (int) INT_HANDLE.getVolatile(slice);
+        return (int) INT_HANDLE.getVolatile(segment, offset);
     }
 
     /**
@@ -104,8 +105,7 @@ public final class SegmentVarHandle {
             throw new NullPointerException("Segment cannot be null");
         }
         checkBounds(segment, offset, 4);
-        MemorySegment slice = segment.asSlice(offset, 4);
-        INT_HANDLE.setVolatile(slice, value);
+        INT_HANDLE.setVolatile(segment, offset, value);
     }
 
     /**
@@ -128,8 +128,7 @@ public final class SegmentVarHandle {
             throw new NullPointerException("Segment cannot be null");
         }
         checkBounds(segment, offset, 4);
-        MemorySegment slice = segment.asSlice(offset, 4);
-        return INT_HANDLE.compareAndSet(slice, expected, newValue);
+        return INT_HANDLE.compareAndSet(segment, offset, expected, newValue);
     }
 
     /**
@@ -147,8 +146,7 @@ public final class SegmentVarHandle {
             throw new NullPointerException("Segment cannot be null");
         }
         checkBounds(segment, offset, 4);
-        MemorySegment slice = segment.asSlice(offset, 4);
-        return (int) INT_HANDLE.getAndAdd(slice, delta);
+        return (int) INT_HANDLE.getAndAdd(segment, offset, delta);
     }
 
     /**
@@ -182,8 +180,7 @@ public final class SegmentVarHandle {
             throw new NullPointerException("Segment cannot be null");
         }
         checkBounds(segment, offset, 8);
-        MemorySegment slice = segment.asSlice(offset, 8);
-        return (long) LONG_HANDLE.getVolatile(slice);
+        return (long) LONG_HANDLE.getVolatile(segment, offset);
     }
 
     /**
@@ -229,15 +226,14 @@ public final class SegmentVarHandle {
         // Fast path: a naturally aligned 8-byte read of a native segment can be done as a
         // single atomic volatile load, which is both faster and free of tearing.
         if (bytesToRead == 8 && isEightByteAligned(segment, offset)) {
-            return (long) LONG_HANDLE.getVolatile(segment.asSlice(offset, 8));
+            return (long) LONG_HANDLE.getVolatile(segment, offset);
         }
 
         // General path: read byte-by-byte with volatile semantics and assemble into long.
         // Only per-byte atomicity holds here - see the atomicity note above.
         long value = 0;
         for (int i = 0; i < bytesToRead; i++) {
-            MemorySegment byteSlice = segment.asSlice(offset + i, 1);
-            byte b = (byte) BYTE_HANDLE.getVolatile(byteSlice);
+            byte b = (byte) BYTE_HANDLE.getVolatile(segment, offset + i);
             value = (value << 8) | (b & 0xFF);
         }
         // Shift to left-align in 64-bit result (high bits)
@@ -272,8 +268,7 @@ public final class SegmentVarHandle {
             throw new NullPointerException("Segment cannot be null");
         }
         checkBounds(segment, offset, 8);
-        MemorySegment slice = segment.asSlice(offset, 8);
-        LONG_HANDLE.setVolatile(slice, value);
+        LONG_HANDLE.setVolatile(segment, offset, value);
     }
 
     /**
@@ -296,8 +291,7 @@ public final class SegmentVarHandle {
             throw new NullPointerException("Segment cannot be null");
         }
         checkBounds(segment, offset, 8);
-        MemorySegment slice = segment.asSlice(offset, 8);
-        return LONG_HANDLE.compareAndSet(slice, expected, newValue);
+        return LONG_HANDLE.compareAndSet(segment, offset, expected, newValue);
     }
 
     /**
@@ -315,8 +309,7 @@ public final class SegmentVarHandle {
             throw new NullPointerException("Segment cannot be null");
         }
         checkBounds(segment, offset, 8);
-        MemorySegment slice = segment.asSlice(offset, 8);
-        return (long) LONG_HANDLE.getAndAdd(slice, delta);
+        return (long) LONG_HANDLE.getAndAdd(segment, offset, delta);
     }
 
     /**
@@ -350,8 +343,7 @@ public final class SegmentVarHandle {
             throw new NullPointerException("Segment cannot be null");
         }
         checkBounds(segment, offset, 4);
-        MemorySegment slice = segment.asSlice(offset, 4);
-        return (float) FLOAT_HANDLE.getVolatile(slice);
+        return (float) FLOAT_HANDLE.getVolatile(segment, offset);
     }
 
     /**
@@ -369,8 +361,7 @@ public final class SegmentVarHandle {
             throw new NullPointerException("Segment cannot be null");
         }
         checkBounds(segment, offset, 4);
-        MemorySegment slice = segment.asSlice(offset, 4);
-        FLOAT_HANDLE.setVolatile(slice, value);
+        FLOAT_HANDLE.setVolatile(segment, offset, value);
     }
 
     /**
@@ -393,8 +384,7 @@ public final class SegmentVarHandle {
             throw new NullPointerException("Segment cannot be null");
         }
         checkBounds(segment, offset, 4);
-        MemorySegment slice = segment.asSlice(offset, 4);
-        return FLOAT_HANDLE.compareAndSet(slice, expected, newValue);
+        return FLOAT_HANDLE.compareAndSet(segment, offset, expected, newValue);
     }
 
     // ==================== Double Operations ====================
@@ -414,8 +404,7 @@ public final class SegmentVarHandle {
             throw new NullPointerException("Segment cannot be null");
         }
         checkBounds(segment, offset, 8);
-        MemorySegment slice = segment.asSlice(offset, 8);
-        return (double) DOUBLE_HANDLE.getVolatile(slice);
+        return (double) DOUBLE_HANDLE.getVolatile(segment, offset);
     }
 
     /**
@@ -433,8 +422,7 @@ public final class SegmentVarHandle {
             throw new NullPointerException("Segment cannot be null");
         }
         checkBounds(segment, offset, 8);
-        MemorySegment slice = segment.asSlice(offset, 8);
-        DOUBLE_HANDLE.setVolatile(slice, value);
+        DOUBLE_HANDLE.setVolatile(segment, offset, value);
     }
 
     /**
@@ -457,8 +445,7 @@ public final class SegmentVarHandle {
             throw new NullPointerException("Segment cannot be null");
         }
         checkBounds(segment, offset, 8);
-        MemorySegment slice = segment.asSlice(offset, 8);
-        return DOUBLE_HANDLE.compareAndSet(slice, expected, newValue);
+        return DOUBLE_HANDLE.compareAndSet(segment, offset, expected, newValue);
     }
 
     // ==================== Byte Operations ====================
@@ -683,6 +670,9 @@ public final class SegmentVarHandle {
 
     /**
      * Gets the VarHandle for int access with volatile semantics.
+     *
+     * <p>Its coordinates are the segment and a {@code long} byte offset into it.</p>
+     *
      * @return The int VarHandle
      */
     public static VarHandle intHandle() {
@@ -691,6 +681,9 @@ public final class SegmentVarHandle {
 
     /**
      * Gets the VarHandle for long access with volatile semantics.
+     *
+     * <p>Its coordinates are the segment and a {@code long} byte offset into it.</p>
+     *
      * @return The long VarHandle
      */
     public static VarHandle longHandle() {
@@ -699,6 +692,9 @@ public final class SegmentVarHandle {
 
     /**
      * Gets the VarHandle for float access with volatile semantics.
+     *
+     * <p>Its coordinates are the segment and a {@code long} byte offset into it.</p>
+     *
      * @return The float VarHandle
      */
     public static VarHandle floatHandle() {
@@ -707,6 +703,9 @@ public final class SegmentVarHandle {
 
     /**
      * Gets the VarHandle for double access with volatile semantics.
+     *
+     * <p>Its coordinates are the segment and a {@code long} byte offset into it.</p>
+     *
      * @return The double VarHandle
      */
     public static VarHandle doubleHandle() {
@@ -715,6 +714,9 @@ public final class SegmentVarHandle {
 
     /**
      * Gets the VarHandle for byte access.
+     *
+     * <p>Its coordinates are the segment and a {@code long} byte offset into it.</p>
+     *
      * @return The byte VarHandle
      */
     public static VarHandle byteHandle() {

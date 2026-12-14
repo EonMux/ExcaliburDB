@@ -12,15 +12,13 @@ plugins {
 }
 
 // The second entry point of the build, alongside excalibur-api's server. The JVM flags are the
-// union of what the modules it reads were compiled with: --enable-preview because store, core
-// and filter are preview class files, --enable-native-access because the formats are read
+// union of what the modules it reads need: --enable-native-access because the formats are read
 // through memory mappings, and --add-modules=jdk.incubator.vector because excalibur-vector's
 // classes import it and would fail to link without it.
 application {
     mainClass.set("com.eonmux.excalibur.fsck.ExcaliburFsck")
     applicationName = "excalibur-fsck"
     applicationDefaultJvmArgs = listOf(
-        "--enable-preview",
         "--enable-native-access=ALL-UNNAMED",
         "--add-modules=jdk.incubator.vector"
     )
@@ -53,16 +51,12 @@ dependencies {
 }
 
 tasks.withType<JavaCompile> {
-    options.encoding = "UTF-8"
-    options.release.set(21)
-    options.compilerArgs.add("--enable-preview")
     options.compilerArgs.add("--add-modules=jdk.incubator.vector")
 }
 
 tasks.withType<Test> {
     useJUnitPlatform()
     jvmArgs(
-        "--enable-preview",
         "--enable-native-access=ALL-UNNAMED",
         "--add-modules=jdk.incubator.vector"
     )
@@ -89,7 +83,6 @@ tasks.register<JavaExec>("fsck") {
 
 tasks.withType<JavaExec> {
     jvmArgs(
-        "--enable-preview",
         "--enable-native-access=ALL-UNNAMED",
         "--add-modules=jdk.incubator.vector"
     )

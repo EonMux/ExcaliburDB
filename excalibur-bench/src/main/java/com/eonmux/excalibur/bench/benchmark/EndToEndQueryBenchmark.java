@@ -62,7 +62,6 @@ import java.util.concurrent.atomic.AtomicLong;
 @Warmup(iterations = 3, time = 1, timeUnit = TimeUnit.SECONDS)
 @Measurement(iterations = 5, time = 1, timeUnit = TimeUnit.SECONDS)
 @Fork(value = 1, jvmArgsAppend = {
-    "--enable-preview",
     "--enable-native-access=ALL-UNNAMED",
     "--add-modules=jdk.incubator.vector",
     "-Xms2g",

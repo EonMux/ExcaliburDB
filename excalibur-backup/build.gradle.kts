@@ -43,17 +43,15 @@ dependencies {
     testImplementation(project(":excalibur-ingest"))
 }
 
-// Two flags are not optional. --enable-preview because every class in this build is stamped
-// as a preview class file and a JVM without it refuses to load one; --add-modules for the
-// incubating Vector API, which excalibur-vector's classes reference and which is not
-// resolvable at runtime unless the module is added. --enable-native-access silences the
+// --add-modules is not optional: it resolves the incubating Vector API, which
+// excalibur-vector's classes reference and which is not resolvable at runtime unless the
+// module is added. --enable-native-access silences the
 // restricted-method warning the memory-mapped engine would otherwise print on every run,
 // which would otherwise be interleaved with this command's own output. The logging
 // configuration is named rather than discovered: excalibur-fsck's jar carries a logback.xml too,
 // and logback answers two of the default name by printing its status report to stdout, where
 // this command's report goes (see src/main/resources/excalibur-backup-logback.xml).
 val runtimeJvmFlags = listOf(
-    "--enable-preview",
     "--enable-native-access=ALL-UNNAMED",
     "--add-modules=jdk.incubator.vector",
     "-Dlogback.configurationFile=excalibur-backup-logback.xml"
@@ -65,8 +63,6 @@ application {
 }
 
 tasks.withType<JavaCompile> {
-    options.encoding = "UTF-8"
-    options.release.set(21)
     options.compilerArgs.add("--add-modules=jdk.incubator.vector")
 }
 
