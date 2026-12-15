@@ -18,7 +18,7 @@ import java.io.IOException;
  * <pre>{@code
  * {
  *   "name": "ExcaliburDB",
- *   "version": "1.0.0-SNAPSHOT",
+ *   "version": "1.0.0",
  *   "jvm": "21.0.5",
  *   "startedAtMs": 1736899200000,
  *   "uptimeMs": 43200000

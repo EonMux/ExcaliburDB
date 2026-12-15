@@ -10,7 +10,7 @@ plugins {
 // every artifact id already begins with excalibur-, and com.eonmux.excalibur:excalibur-store
 // would say it twice.
 group = "com.eonmux"
-version = "1.0.0-SNAPSHOT"
+version = "1.0.0"
 
 /** Stated once; every published POM's url and scm entries read from here. */
 val PROJECT_URL = "https://github.com/EonMux/ExcaliburDB"

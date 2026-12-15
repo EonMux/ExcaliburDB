@@ -2917,7 +2917,7 @@ curl -H "Authorization: Bearer $EXCALIBUR_API_AUTH_TOKEN" http://localhost:8080/
 ```json
 {
   "name": "ExcaliburDB",
-  "version": "1.0.0-SNAPSHOT",
+  "version": "1.0.0",
   "jvm": "21.0.5",
   "startedAtMs": 1736899200000,
   "uptimeMs": 43200000
@@ -4255,7 +4255,7 @@ includeBuild("/path/to/ExcaliburDB")
 ```kotlin
 // build.gradle.kts
 dependencies {
-    implementation("com.eonmux:excalibur-api:1.0.0-SNAPSHOT")   // ExcaliburEmbedded
+    implementation("com.eonmux:excalibur-api:1.0.0")   // ExcaliburEmbedded
 }
 ```
 
