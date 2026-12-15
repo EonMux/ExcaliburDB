@@ -10,6 +10,7 @@ import com.eonmux.excalibur.ingest.processor.TextChunk;
 import com.eonmux.excalibur.ingest.processor.TextChunker;
 import com.eonmux.excalibur.ingest.processor.DocumentDecoder;
 import com.eonmux.excalibur.ingest.source.DocumentLimits;
+import com.eonmux.excalibur.ingest.source.DocumentRefusedException;
 import com.eonmux.excalibur.ingest.source.FetchedDocument;
 import com.eonmux.excalibur.ingest.source.FilesystemSource;
 import com.eonmux.excalibur.ingest.source.SourceException;
@@ -115,7 +116,16 @@ final class EvaluationCorpus {
                 documentIds = crawl.sorted().toList();
             }
             for (String documentId : documentIds) {
-                FetchedDocument fetched = source.fetch(documentId);
+                FetchedDocument fetched;
+                try {
+                    fetched = source.fetch(documentId);
+                } catch (DocumentRefusedException e) {
+                    // A file the source refuses - larger than this heap can read, for one - is
+                    // a refusal of that document alone: ingestion records it and goes on to the
+                    // next, so the corpus does too rather than failing as a whole.
+                    LOGGER.warn("Leaving {} out of the corpus: {}", documentId, e.getMessage());
+                    continue;
+                }
                 if (DocumentLimits.exceeds(fetched)) {
                     continue;
                 }

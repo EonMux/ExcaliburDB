@@ -1,5 +1,7 @@
 package com.eonmux.excalibur.api.mcp;
 
+import com.eonmux.excalibur.api.endpoint.BuildInfo;
+
 import java.io.BufferedReader;
 import java.io.IOException;
 import java.io.InputStream;
@@ -52,8 +54,8 @@ public final class ExcaliburMcpServer {
     /** Name reported to the client. */
     public static final String SERVER_NAME = "excaliburdb";
 
-    /** Version reported to the client. */
-    public static final String SERVER_VERSION = "1.0.0";
+    /** Version reported to the client: the build this process is, as {@link BuildInfo} reads it. */
+    public static final String SERVER_VERSION = BuildInfo.version();
 
     /** Protocol revision spoken when the client asks for one this does not know. */
     public static final String LATEST_PROTOCOL_VERSION = "2025-06-18";

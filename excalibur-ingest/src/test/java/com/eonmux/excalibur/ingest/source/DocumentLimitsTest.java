@@ -152,6 +152,18 @@ class DocumentLimitsTest {
     }
 
     @Test
+    @DisplayName("reads a PDF of unstated length up to half that, held twice while it is gathered")
+    void streamedPdfBoundIsHalf() {
+        long gib = 1024L * 1024 * 1024;
+        assertThat(DocumentLimits.maxStreamedPdfBytes(2 * gib)).isEqualTo(256 * 1024 * 1024);
+        assertThat(DocumentLimits.maxStreamedPdfBytes(16 * gib))
+            .isEqualTo(DocumentLimits.MAX_PDF_BYTES / 2);
+        assertThat(DocumentLimits.maxStreamedPdfBytes(256L * 1024 * 1024))
+            .as("never below the bound every document has")
+            .isEqualTo(DocumentLimits.MAX_DOCUMENT_BYTES);
+    }
+
+    @Test
     @DisplayName("says more heap reads a PDF only when the heap, not 1 GiB, refuses it")
     void pdfTooLargeNamesTheHeap() {
         assertThat(DocumentLimits.pdfTooLarge(600_000_000L, 512 * 1024 * 1024))

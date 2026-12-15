@@ -8,11 +8,13 @@ import com.eonmux.excalibur.graph.provenance.SourceType;
 import com.eonmux.excalibur.ingest.graph.LlmRelationExtractor;
 import com.eonmux.excalibur.ingest.processor.TextChunk;
 import com.eonmux.excalibur.ingest.processor.TextChunker;
+import com.eonmux.excalibur.ingest.source.DocumentLimits;
 
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
+import java.io.RandomAccessFile;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -92,6 +94,23 @@ class EvaluationCorpusTest {
 
         assertThat(corpus.chunks()).extracting(EvaluationCorpus.Chunk::id)
             .containsExactly(ChunkIdentifiers.chunkId(EvaluationCorpus.SOURCE_ID, "kept.txt", 0));
+    }
+
+    @Test
+    @DisplayName("a document the source refuses is left out, and the rest of the corpus still reads")
+    void refusedDocumentsAreLeftOut(@TempDir Path root) throws Exception {
+        Files.writeString(root.resolve("kept.txt"), "plain words");
+        // Sparse, so the test costs no disk: one byte over the limit is all the refusal reads.
+        try (RandomAccessFile oversized =
+                 new RandomAccessFile(root.resolve("huge.txt").toFile(), "rw")) {
+            oversized.setLength(DocumentLimits.MAX_DOCUMENT_BYTES + 1L);
+        }
+
+        EvaluationCorpus corpus = EvaluationCorpus.read(root, INGEST, INDEX);
+
+        assertThat(corpus.chunks()).extracting(EvaluationCorpus.Chunk::id)
+            .containsExactly(ChunkIdentifiers.chunkId(EvaluationCorpus.SOURCE_ID, "kept.txt", 0));
+        assertThat(corpus.documents()).isEqualTo(1);
     }
 
     @Test

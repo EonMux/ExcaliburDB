@@ -54,6 +54,27 @@ class HttpSourceFetchPolicyTest {
             }
         });
 
+        // Announces a body far larger than it then sends, and waits: refused on the stated length,
+        // a fetch never waits for it.
+        server.createContext("/huge.pdf", exchange -> {
+            exchange.getResponseHeaders().set("Content-Type", "application/pdf");
+            exchange.sendResponseHeaders(200, 50_000);
+            try (OutputStream out = exchange.getResponseBody()) {
+                out.write("%PDF-1.7".getBytes(StandardCharsets.US_ASCII));
+                out.flush();
+                releaseStalledBody.await(30, TimeUnit.SECONDS);
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+            }
+        });
+        // States no length: a chunked body, judged by what arrives.
+        server.createContext("/streamed.pdf", exchange -> {
+            exchange.getResponseHeaders().set("Content-Type", "application/pdf");
+            exchange.sendResponseHeaders(200, 0);
+            try (OutputStream out = exchange.getResponseBody()) {
+                out.write(new byte[50_000]);
+            }
+        });
         server.createContext("/latin1.html", exchange ->
             respond(exchange, "text/html; charset=ISO-8859-1", "Café Ada", StandardCharsets.ISO_8859_1));
 
@@ -123,6 +144,32 @@ class HttpSourceFetchPolicyTest {
             assertThat(Duration.ofNanos(System.nanoTime() - start))
                 .as("the read is bounded by the configured timeout, not by the server closing")
                 .isLessThan(Duration.ofSeconds(15));
+        }
+    }
+
+    @Test
+    @DisplayName("a body whose stated length is over the bound is refused before it is read")
+    void statedLengthOverTheBoundIsRefusedUnread() {
+        try (HttpSource source = source(b -> b.maxResponseSize(10_000).timeoutSeconds(20))) {
+            long start = System.nanoTime();
+
+            assertThatThrownBy(() -> source.fetch(baseUrl + "/huge.pdf"))
+                .isInstanceOf(DocumentRefusedException.class)
+                .hasMessageContaining("exceeds 10000 bytes");
+
+            assertThat(Duration.ofNanos(System.nanoTime() - start))
+                .as("the server never sends the rest; reading it would wait out the timeout")
+                .isLessThan(Duration.ofSeconds(10));
+        }
+    }
+
+    @Test
+    @DisplayName("a body of unstated length is still held to the bound")
+    void streamedBodyOverTheBoundIsRefused() {
+        try (HttpSource source = source(b -> b.maxResponseSize(10_000))) {
+            assertThatThrownBy(() -> source.fetch(baseUrl + "/streamed.pdf"))
+                .isInstanceOf(DocumentRefusedException.class)
+                .hasMessageContaining("exceeds 10000 bytes");
         }
     }
 

@@ -100,6 +100,18 @@ subprojects {
     group = rootProject.group
     version = rootProject.version
 
+    // Every jar names its module and version, which code reads back through its package's
+    // Implementation-Version: a backup image records the build that wrote it, a node reports the
+    // build it runs. A module that sets its own title keeps it, its block running after this one.
+    tasks.withType<Jar>().configureEach {
+        manifest {
+            attributes(
+                "Implementation-Title" to project.name,
+                "Implementation-Version" to project.version.toString(),
+            )
+        }
+    }
+
     // Compiled by the oldest supported JDK rather than a newer one cross-compiling with
     // --release: javac's --release image of an older platform leaves out incubator modules, and
     // excalibur-vector compiles against jdk.incubator.vector. A JDK the machine lacks is

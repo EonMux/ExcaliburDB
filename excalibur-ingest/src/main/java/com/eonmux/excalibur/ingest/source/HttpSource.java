@@ -17,6 +17,7 @@ import java.time.ZoneOffset;
 import java.time.format.DateTimeFormatter;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Collections;
 import java.util.Deque;
 import java.util.HashSet;
@@ -25,6 +26,7 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
+import java.util.OptionalLong;
 import java.util.Set;
 import java.util.TreeSet;
 import java.util.concurrent.Executors;
@@ -955,20 +957,43 @@ public class HttpSource implements Source {
      */
     private byte[] readBoundedBody(HttpResponse<InputStream> response, String url)
             throws SourceException, IOException {
-        // No body is held past what this node's heap can take for a PDF, the largest kind.
-        long bound = Math.min(maxResponseSize, DocumentLimits.maxPdfBytes());
+        // No body is held past what this node's heap can take for a PDF, the largest kind. A body
+        // of stated length is read straight into one array of that size; one of unstated length
+        // is held twice while it is gathered, so its bound is half (see DocumentLimits).
+        OptionalLong declared = declaredLength(response);
+        boolean streamed = declared.isEmpty();
+        long bound = Math.min(maxResponseSize, streamed
+            ? DocumentLimits.maxStreamedPdfBytes() : DocumentLimits.maxPdfBytes());
+        if (declared.isPresent() && declared.getAsLong() > bound) {
+            // Refused on the server's word, before a byte of the body is held.
+            closeQuietly(response.body());
+            throw tooLarge(bound, false, url);
+        }
         // One byte past the bound tells a body at the limit from one over it. The builder holds
         // maxResponseSize to DocumentLimits.MAX_PDF_BYTES, 1 GiB, so the sum fits an int.
         byte[] content = readUpTo(response, url, (int) bound + 1);
         if (content.length > bound) {
             // The body was read only one byte past the bound, so the bound is what can be said.
-            throw new DocumentRefusedException(bound < maxResponseSize
-                ? "Response too large: exceeds " + bound + " bytes, the largest PDF this node's "
-                    + "heap holds; a larger heap (-Xmx) reads it: " + url
-                : "Response too large: exceeds " + maxResponseSize + " bytes: " + url,
-                sourceId);
+            throw tooLarge(bound, streamed, url);
         }
         return content;
+    }
+
+    private DocumentRefusedException tooLarge(long bound, boolean streamed, String url) {
+        if (bound >= maxResponseSize) {
+            return new DocumentRefusedException(
+                "Response too large: exceeds " + maxResponseSize + " bytes: " + url, sourceId);
+        }
+        return new DocumentRefusedException("Response too large: exceeds " + bound
+            + " bytes, the largest PDF this node's heap holds"
+            + (streamed ? " from a server that does not state the body's length" : "")
+            + "; a larger heap (-Xmx) reads it: " + url, sourceId);
+    }
+
+    /** The body's length as the response states it, when it does. */
+    private static OptionalLong declaredLength(HttpResponse<?> response) {
+        OptionalLong declared = response.headers().firstValueAsLong("Content-Length");
+        return declared.isPresent() && declared.getAsLong() >= 0 ? declared : OptionalLong.empty();
     }
 
     /**
@@ -998,7 +1023,7 @@ public class HttpSource implements Source {
         }, timeout.toMillis(), TimeUnit.MILLISECONDS);
 
         try (body) {
-            return body.readNBytes(limit);
+            return readBody(body, declaredLength(response), limit);
         } catch (IOException e) {
             if (timedOut.get() || causedByTimeout(e)) {
                 throw new SourceException(
@@ -1017,6 +1042,35 @@ public class HttpSource implements Source {
                     true);
             }
         }
+    }
+
+    /**
+     * Reads at most {@code limit} bytes. A body whose stated length is under the limit is read
+     * into one array of exactly that size; {@link InputStream#readNBytes(int)} would gather it in
+     * pieces and copy them into a second array, holding it twice.
+     */
+    private static byte[] readBody(InputStream body, OptionalLong declared, int limit)
+            throws IOException {
+        if (declared.isEmpty() || declared.getAsLong() >= limit) {
+            return body.readNBytes(limit);
+        }
+        byte[] content = new byte[(int) declared.getAsLong()];
+        int read = body.readNBytes(content, 0, content.length);
+        if (read < content.length) {
+            // The body ended before its stated length: what arrived is what there is.
+            return Arrays.copyOf(content, read);
+        }
+        // The client frames the body by its stated length, so nothing should follow. Checked all
+        // the same, so a body that ran on is still held to the limit rather than cut short.
+        int next = body.read();
+        if (next < 0) {
+            return content;
+        }
+        byte[] rest = body.readNBytes(limit - content.length - 1);
+        byte[] whole = Arrays.copyOf(content, content.length + 1 + rest.length);
+        whole[content.length] = (byte) next;
+        System.arraycopy(rest, 0, whole, content.length + 1, rest.length);
+        return whole;
     }
 
     /** Whether the client's own request timeout is what ended a read. */

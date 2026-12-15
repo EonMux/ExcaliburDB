@@ -82,6 +82,30 @@ public final class DocumentLimits {
     }
 
     /**
+     * The largest PDF read from a stream that does not state its length, such as a chunked HTTP
+     * response: half of {@link #maxPdfBytes()}, never below {@link #MAX_DOCUMENT_BYTES}.
+     *
+     * <p>A body of unknown length can only be collected piece by piece and then copied into one
+     * array, so for a moment it is held twice. Halving the bound keeps that moment within the
+     * share of the heap a PDF is given.</p>
+     *
+     * @return The bound in bytes
+     */
+    public static int maxStreamedPdfBytes() {
+        return maxStreamedPdfBytes(Runtime.getRuntime().maxMemory());
+    }
+
+    /**
+     * The largest PDF of unstated length a process with this maximum heap reads.
+     *
+     * @param maxHeap The maximum heap in bytes; {@link Long#MAX_VALUE} when it is unbounded
+     * @return The bound in bytes
+     */
+    static int maxStreamedPdfBytes(long maxHeap) {
+        return Math.max(MAX_DOCUMENT_BYTES, maxPdfBytes(maxHeap) / 2);
+    }
+
+    /**
      * Why a PDF of this size is not read, naming the heap when it, not {@link #MAX_PDF_BYTES},
      * is what refuses it.
      *

@@ -28,10 +28,11 @@ import java.util.stream.Collectors;
  *   <li><b>Refused</b>, like the text-layer reader refuses it: a PDF that cannot be opened,
  *       damaged or locked with a password.</li>
  *   <li><b>Failed and remembered</b> (see {@link PdfConversions}): a conversion that ran past the
- *       timeout or wrote more text than a document may have.</li>
+ *       timeout with the page readers to itself, or wrote more text than a document may have.</li>
  *   <li><b>Failed and retried</b> by the next crawl: models that could not be downloaded or
  *       loaded, and a document every page of which failed, which says more about the engine
- *       than about the document.</li>
+ *       than about the document. A conversion that ran past the timeout while other PDFs took
+ *       turns at the page readers is retried once, alone, and that attempt's verdict stands.</li>
  * </ul>
  *
  * <h2>Thread Safety</h2>
@@ -92,7 +93,7 @@ public final class IndraPdfReader implements PdfReader {
     }
 
     private DocumentDecoder.Decoded convert(FetchedDocument document, long deadline)
-            throws InterruptedException, PdfConversions.Unrepeatable {
+            throws InterruptedException, PdfConversions.Unrepeatable, PdfConversions.Contended {
         String documentId = document.getDocumentId();
         ConvertedDocument converted;
         try {
@@ -105,9 +106,9 @@ public final class IndraPdfReader implements PdfReader {
                 + conversions.timeout().toSeconds() + "s";
             if (e.shared()) {
                 // Other conversions took turns at the page readers meanwhile, so the time was not
-                // the document's alone: failed for now, and tried again by a later crawl.
-                throw new PdfConversionException(late + " while other PDFs were converted "
-                    + "alongside it; a later crawl tries it again");
+                // the document's alone: PdfConversions tries it again with the readers to itself.
+                throw new PdfConversions.Contended(late + " while other PDFs were converted "
+                    + "alongside it");
             }
             throw new PdfConversions.Unrepeatable(late + "; raise "
                 + "excalibur.ingest.pdf-converter-timeout-seconds if it is that large");

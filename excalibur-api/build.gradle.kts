@@ -1,4 +1,7 @@
 // excalibur-api (Phase 9) - API Surface
+import java.util.zip.ZipEntry
+import java.util.zip.ZipFile
+
 plugins {
     `java-library`
     application
@@ -119,14 +122,24 @@ tasks.shadowJar {
     archiveVersion.set("")
     archiveClassifier.set("")
 
-    // Merge service files
+    // Service files are merged: several jars register providers under one name - Lucene's codecs
+    // and analysis factories, the ImageIO readers PDFBox finds scanned pages' images through - and
+    // a provider whose line is lost is a codec or an image format the node silently lacks.
     mergeServiceFiles()
 
     // Every bundled library's licence and notice files travel with it. Several jars name them
     // alike, and a fat jar keeps only the first of a name unless told otherwise, which would drop
     // attributions their licences require.
-    listOf("META-INF/LICENSE", "META-INF/LICENSE.txt", "META-INF/NOTICE", "META-INF/NOTICE.txt")
-        .forEach { append(it) }
+    val appendedNotices =
+        listOf("META-INF/LICENSE", "META-INF/LICENSE.txt", "META-INF/NOTICE", "META-INF/NOTICE.txt")
+    appendedNotices.forEach { append(it) }
+
+    // Shadow drops every copy of a path after the first before any transformer sees it, so the
+    // merging and appending above would each receive one jar's file and keep exactly that. The
+    // paths they combine are the ones whose duplicates must reach them.
+    filesMatching(listOf("META-INF/services/**") + appendedNotices) {
+        duplicatesStrategy = DuplicatesStrategy.INCLUDE
+    }
 
     // Exclude unnecessary files
     exclude("META-INF/*.SF")
@@ -158,6 +171,48 @@ tasks.shadowJar {
             archiveFileName.get(), archiveFileName.get()
         )
     }
+}
+
+// Holds the fat jar to the merge above: every provider any bundled jar registers under
+// META-INF/services must be registered in the fat jar too. Nothing else notices a lost line -
+// the node starts, and only a scanned page's JPEG, or a codec, is quietly unreadable.
+val verifyShadowServices = tasks.register("verifyShadowServices") {
+    group = "verification"
+    description = "Checks that the fat jar registers every service provider its libraries do"
+    val fatJar = tasks.shadowJar.flatMap { it.archiveFile }
+    val bundled = configurations.runtimeClasspath.get()
+    inputs.file(fatJar)
+    inputs.files(bundled)
+    doLast {
+        fun providers(zip: ZipFile, entry: ZipEntry): Set<String> =
+            zip.getInputStream(entry).bufferedReader().readLines()
+                .map { it.substringBefore('#').trim() }
+                .filter { it.isNotEmpty() }
+                .toSet()
+        fun services(jar: File): Map<String, Set<String>> =
+            ZipFile(jar).use { zip ->
+                zip.entries().asSequence()
+                    .filter { it.name.startsWith("META-INF/services/") && !it.isDirectory }
+                    .associate { it.name to providers(zip, it) }
+            }
+        val expected = mutableMapOf<String, MutableSet<String>>()
+        bundled.filter { it.name.endsWith(".jar") }.forEach { jar ->
+            services(jar).forEach { (name, found) ->
+                expected.getOrPut(name) { mutableSetOf() } += found
+            }
+        }
+        val actual = services(fatJar.get().asFile)
+        val missing = expected.mapValues { (name, wanted) -> wanted - actual[name].orEmpty() }
+            .filterValues { it.isNotEmpty() }
+        if (missing.isNotEmpty()) {
+            throw GradleException("The fat jar lost service providers its libraries register: "
+                + missing.entries.joinToString("; ") { "${it.key}: ${it.value.sorted()}" })
+        }
+    }
+}
+
+tasks.named("check") {
+    dependsOn(verifyShadowServices)
 }
 
 // Make the build task depend on shadowJar

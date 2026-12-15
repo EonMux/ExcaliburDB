@@ -99,21 +99,25 @@ public final class MathReader implements AutoCloseable {
             throw new IOException("math_meta.json cannot be read: " + e.getMessage(), e);
         }
         OnnxModel[] models = new OnnxModel[FILES.size()];
+        // Closed on any failure, an Error included, or each attempt would leak native sessions.
+        boolean loaded = false;
         try {
             for (int i = 0; i < models.length; i++) {
                 models[i] = OnnxModel.load(dir.resolve(FILES.get(i)), 1);
             }
-            return new MathReader(models, meta);
-        } catch (IOException | RuntimeException e) {
-            for (OnnxModel model : models) {
-                if (model != null) {
-                    model.close();
+            MathReader reader = new MathReader(models, meta);
+            loaded = true;
+            return reader;
+        } catch (RuntimeException e) {
+            throw new IOException("The math models cannot be loaded: " + e.getMessage(), e);
+        } finally {
+            if (!loaded) {
+                for (OnnxModel model : models) {
+                    if (model != null) {
+                        model.close();
+                    }
                 }
             }
-            if (e instanceof IOException io) {
-                throw io;
-            }
-            throw new IOException("The math models cannot be loaded: " + e.getMessage(), e);
         }
     }
 

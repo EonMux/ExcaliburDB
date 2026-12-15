@@ -90,12 +90,23 @@ public final class PdfPages implements AutoCloseable {
         Objects.requireNonNull(options, "options must not be null");
         Objects.requireNonNull(renderer, "renderer must not be null");
         OcrModels models = OcrModels.load(dir);
+        MathReader math = null;
+        // The models already loaded are closed on any failure. IndraOcr reports even an Error
+        // here, such as a native library that will not link, as a failure the next document
+        // retries, so a leak on that path would recur with every document.
+        boolean built = false;
         try {
-            MathReader math = options.math() ? MathReader.load(dir) : null;
-            return new PdfPages(models, math, options, renderer);
-        } catch (IOException | RuntimeException e) {
-            models.close();
-            throw e;
+            math = options.math() ? MathReader.load(dir) : null;
+            PdfPages pages = new PdfPages(models, math, options, renderer);
+            built = true;
+            return pages;
+        } finally {
+            if (!built) {
+                if (math != null) {
+                    math.close();
+                }
+                models.close();
+            }
         }
     }
 

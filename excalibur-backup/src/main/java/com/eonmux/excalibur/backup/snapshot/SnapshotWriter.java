@@ -65,10 +65,13 @@ public final class SnapshotWriter {
 
     private static final Logger LOGGER = LoggerFactory.getLogger(SnapshotWriter.class);
 
-    /** Stamped into every manifest so an image can say what wrote it. */
+    /**
+     * Stamped into every manifest so an image can say what wrote it. Run from class files rather
+     * than the jar there is no stamped version, and it says {@code unknown} rather than guess one.
+     */
     private static final String PRODUCER = "excalibur-backup/"
         + Objects.requireNonNullElse(SnapshotWriter.class.getPackage()
-        .getImplementationVersion(), "1.0.0-SNAPSHOT");
+        .getImplementationVersion(), "unknown");
 
     /** What a snapshot calls itself in the data directory's lock file. */
     static final String LOCK_HOLDER = "excalibur-backup snapshot";

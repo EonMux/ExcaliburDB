@@ -88,6 +88,9 @@ final class OcrModels implements AutoCloseable {
      */
     static OcrModels load(Path dir) throws IOException {
         Loader l = new Loader(dir);
+        // Every session opened so far is closed on any failure - an Error too, such as ONNX
+        // Runtime's native library failing to link - or each attempt would leak native memory.
+        boolean loaded = false;
         try {
             Map<String, Object> meta = Json.parseObject(
                 Files.readString(need(dir, "meta.json")));
@@ -112,14 +115,16 @@ final class OcrModels implements AutoCloseable {
                 }
             }
             OnnxModel script = groups.isEmpty() ? null : l.session("script.onnx", false);
-            return new OcrModels(l, meta, base, groups, script);
-        } catch (IOException | RuntimeException e) {
-            l.closeAll();
-            if (e instanceof IOException io) {
-                throw io;
-            }
+            OcrModels models = new OcrModels(l, meta, base, groups, script);
+            loaded = true;
+            return models;
+        } catch (RuntimeException e) {
             throw new IOException("Could not load the OCR models in " + dir + ": "
                 + e.getMessage(), e);
+        } finally {
+            if (!loaded) {
+                l.closeAll();
+            }
         }
     }
 

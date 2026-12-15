@@ -64,7 +64,9 @@ shape the server will start in without TLS.
 ./gradlew :excalibur-api:shadowJar
 ```
 
-`excalibur-api/build/libs/excalibur.jar` is the whole node: one file, no install step.
+`excalibur-api/build/libs/excalibur.jar` is the whole node: one file, no install step. Each
+[release](https://github.com/EonMux/ExcaliburDB/releases) also carries it ready-built, so a
+machine with Java 22 or later can download it instead of building.
 
 ### 2. Configure
 
@@ -2287,7 +2289,7 @@ rather than a silent clamp:
 | `included_path_patterns` | http | — | Substrings a URL path must contain to be crawled |
 | `excluded_path_patterns` | http | — | Substrings that keep a URL path out of the crawl; `/api`, `/admin`, `/login` and `/logout` when absent. Given, it replaces that list, and `[]` clears it. A registration whose patterns keep out the `base_url` page itself is a 400 naming the pattern, since the walk starts there and would list nothing |
 | `max_documents` | http | 1 – 10000000 | How many pages one crawl fetches. A crawl that reaches it has not listed the whole site, so a re-crawl keeps the indexed pages it did not reach rather than removing them |
-| `max_response_bytes` | http | 1 B – 1 GiB | Largest single response body held; 10 MiB when absent. A larger body fails that document. Only a PDF may be larger than 100 MiB, up to a quarter of the node's heap; the ceiling is the largest document the node indexes (see below) |
+| `max_response_bytes` | http | 1 B – 1 GiB | Largest single response body held; 10 MiB when absent. A larger body fails that document, and one whose stated `Content-Length` is larger is refused before it is read. Only a PDF may be larger than 100 MiB, up to a quarter of the node's heap — an eighth (never below 100 MiB) when the server does not state the length, since such a body is held twice while it is gathered; the ceiling is the largest document the node indexes (see below) |
 | `timeout_seconds` | http | 1 – 600 | How long one request may take |
 | `user_agent` | http | ≤ 200 chars | What the crawl identifies itself as. Screened for header injection |
 | `crawl_delay_ms` | http | 0 – 60000 | The gap this crawl leaves between requests to its host. The node takes the larger of this and `excalibur.ingest.crawl-delay-ms`, so it can ask to be gentler than the deployment requires and never quicker |

@@ -788,7 +788,7 @@ curl -X POST http://localhost:8080/v1/ingest \
 |-------|------|---------|---------|
 | `max_depth` | integer | 3 | Link hops followed from the base URL, 0 to 1000 |
 | `max_documents` | integer | 10000 | Pages fetched before the crawl stops, 1 to 10000000. A crawl that stops here has not listed the whole site, so it is a [gap in the listing](#pages-whose-links-cannot-be-read): a re-crawl keeps the indexed pages it did not reach rather than removing them |
-| `max_response_bytes` | integer | 10485760 | Largest response body held, 1 byte to 1 GiB — the [largest document the node indexes](#document-size-limits). A body that is not a PDF is held to 100 MiB whatever this says, and a PDF to a quarter of the node's heap. A larger body fails that page's document; it is never truncated |
+| `max_response_bytes` | integer | 10485760 | Largest response body held, 1 byte to 1 GiB — the [largest document the node indexes](#document-size-limits). A body that is not a PDF is held to 100 MiB whatever this says, and a PDF to a quarter of the node's heap, or an eighth (never below 100 MiB) when the server does not state its `Content-Length`, since such a body is held twice while it is gathered. A larger body fails that page's document; it is never truncated, and one whose stated length is over the bound is refused before it is read |
 | `timeout_seconds` | integer | 30 | Budget for one request, 1 to 600 |
 | `included_path_patterns` | array of string | _(all)_ | A URL path must contain one of these substrings to be crawled. Plain substrings, not globs or regexes |
 | `excluded_path_patterns` | array of string | `/api`, `/admin`, `/login`, `/logout` | A URL path containing one of these is skipped. Supplying this **replaces** the default list, and `[]` clears it |

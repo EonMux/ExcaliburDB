@@ -80,7 +80,12 @@ tasks.register("publishToMavenCentral") {
         .orElse(providers.environmentVariable("MAVEN_CENTRAL_PASSWORD"))
     val publishingType = providers.gradleProperty("mavenCentralPublishingType").orElse("USER_MANAGED")
 
-    doFirst {
+    // Checked once the build knows it will publish, before anything is staged or signed: a
+    // mistaken run fails at once instead of after asking for the signing key's passphrase.
+    gradle.taskGraph.whenReady {
+        if (!hasTask(this@register)) {
+            return@whenReady
+        }
         // The Portal's release endpoint takes releases only, and a -SNAPSHOT that got there
         // would be a permanent version named as if it were not one.
         check(!releaseVersion.endsWith("-SNAPSHOT")) {
@@ -126,11 +131,12 @@ tasks.register("publishToMavenCentral") {
         logger.lifecycle("Uploaded {} as deployment {}", bundle.fileName, deploymentId)
 
         // Validation takes from seconds to a few minutes. Wait for its verdict, so a rejected
-        // bundle fails this build with the Portal's reasons instead of passing it silently.
+        // bundle fails this build with the Portal's reasons instead of passing it silently. A
+        // deployment someone publishes from the Portal while this waits has settled too.
         val settled = if (publishingType.get() == "AUTOMATIC") {
             setOf("PUBLISHING", "PUBLISHED", "FAILED")
         } else {
-            setOf("VALIDATED", "FAILED")
+            setOf("VALIDATED", "PUBLISHING", "PUBLISHED", "FAILED")
         }
         val deadline = System.nanoTime() + Duration.ofMinutes(15).toNanos()
         var state = "PENDING"
