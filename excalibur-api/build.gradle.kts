@@ -45,10 +45,11 @@ dependencies {
     // consulted. Installed by ExcaliburApplication.
     implementation("org.slf4j:jul-to-slf4j:2.0.16")
 
-    // Logback for structured logging
+    // Logback for structured logging. Compiled against only for the classes logback.xml names -
+    // the level's property definer and the listener that registers the Logging MBean - and kept
+    // off the API's compile classpath, so an embedding application keeps its own logging choice.
     runtimeOnly("ch.qos.logback:logback-classic:1.5.12")
-    // Compiled against for LogLevelProperty alone, the property definer logback.xml names
-    compileOnly("ch.qos.logback:logback-core:1.5.12")
+    compileOnly("ch.qos.logback:logback-classic:1.5.12")
 
     // Logstash encoder for JSON structured logging
     runtimeOnly("net.logstash.logback:logstash-logback-encoder:8.0")

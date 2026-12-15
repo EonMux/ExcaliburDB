@@ -3420,8 +3420,9 @@ excalibur_graph_erasure_namespaces{state=~"overdue|unreadable"} > 0
 
 #### JMX
 
-Six MBeans are published under the `com.eonmux.excalibur` domain, for a local VisualVM or
-JConsole session attached to the process. They cover a subset of what `/metrics` serves, not all
+Six metric MBeans are published under the `com.eonmux.excalibur` domain, for a local VisualVM or
+JConsole session attached to the process, beside `type=Logging`, which changes log levels (see
+*Enabling debug logging*). The metric MBeans cover a subset of what `/metrics` serves, not all
 of it:
 
 | MBean | Attributes |
@@ -4208,9 +4209,11 @@ EXCALIBUR_LOG_LEVEL=DEBUG java --enable-native-access=ALL-UNNAMED \
     -jar excalibur.jar
 ```
 
-On a node that is already running, change it over JMX. The shipped `logback.xml` declares
-`<jmxConfigurator/>`, which registers `ch.qos.logback.classic:Name=default,Type=ch.qos.logback.classic.jmx.JMXConfigurator`;
-its `setLoggerLevel` operation takes effect on the next log call, and the `LevelChangePropagator`
+On a node that is already running, change it over JMX. The shipped `logback.xml` registers the
+`com.eonmux.excalibur:type=Logging` MBean. Its `setLoggerLevel(logger, level)` operation takes a
+logger name, or `ROOT`, and a level, or a blank level to let a logger inherit its parent's again;
+`getLoggerLevel` and `getLoggerEffectiveLevel` read them back. A change takes effect on the next
+log call, and the `LevelChangePropagator`
 carries the change onto the `java.util.logging` loggers the storage engine writes through, so the
 two halves do not drift apart. This needs the JMX flags from the section above, and it is the
 reason they are worth setting: raising the level to diagnose a live incident otherwise costs a

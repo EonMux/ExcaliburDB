@@ -24,7 +24,7 @@
     constructed on every boot without ever writing a line. Pipe the JSON through a formatter for
     local reading, or add the dependency and make the switch real.
 -->
-<configuration scan="true" scanPeriod="30 seconds">
+<configuration>
 
     <!--
         Flush the appenders before the JVM goes away.
@@ -57,16 +57,15 @@
     <!--
         Let the level be changed on a running node.
 
-        scan="true" above cannot do it here: logback only watches file: and http: URLs, and this
-        file ships inside the fat JAR, so its scan never fires and the level it would re-read is
-        resolved from EXCALIBUR_LOG_LEVEL at configuration time anyway. Without this, raising the
-        level to debug an incident costs a restart - which destroys the state being debugged.
+        Not by rescanning this file: logback watches only file: and http: URLs, and this one ships
+        inside the fat JAR. Without a way in, raising the level to debug an incident costs a
+        restart - which destroys the state being debugged.
 
-        jmxConfigurator registers a ch.qos.logback.classic:Name=default,Type=... MBean whose
-        setLoggerLevel takes effect immediately, and the LevelChangePropagator above carries the
-        change onto the JDK loggers the storage engine uses, so the two do not drift apart.
+        The listener registers the com.eonmux.excalibur:type=Logging MBean, whose setLoggerLevel
+        takes effect on the next log call, and the LevelChangePropagator above carries the change
+        onto the JDK loggers the storage engine uses, so the two do not drift apart.
     -->
-    <jmxConfigurator/>
+    <contextListener class="com.eonmux.excalibur.api.bootstrap.LoggingMBeanRegistrar"/>
 
     <!--
         The root level, from EXCALIBUR_LOG_LEVEL. Not ${EXCALIBUR_LOG_LEVEL:-INFO}: that default

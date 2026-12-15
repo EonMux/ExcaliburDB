@@ -31,7 +31,7 @@ public final class LogLevelProperty extends PropertyDefinerBase {
     static final String DEFAULT_LEVEL = "INFO";
 
     /** The levels logback accepts, in upper case. */
-    private static final Set<String> LEVELS =
+    static final Set<String> LEVELS =
         Set.of("ALL", "TRACE", "DEBUG", "INFO", "WARN", "ERROR", "OFF");
 
     private final UnaryOperator<String> environment;
