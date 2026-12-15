@@ -4255,7 +4255,7 @@ includeBuild("/path/to/ExcaliburDB")
 ```kotlin
 // build.gradle.kts
 dependencies {
-    implementation("com.eonmux:excalibur-api:1.0.0")   // ExcaliburEmbedded
+    implementation("com.eonmux:excalibur-api:1.0.1-SNAPSHOT")   // ExcaliburEmbedded
 }
 ```
 
